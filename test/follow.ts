@@ -2,7 +2,7 @@ import { assert, test, testdir } from 'ubqtest'
 import './00-setup.js'
 import { symlinkSync } from 'fs'
 import { fileURLToPath } from 'url'
-import { glob } from '../dist/esm/index.js'
+import { Glob, glob } from '../dist/esm/index.js'
 
 const skip = process.platform === 'win32' && 'skip on windows'
 
@@ -96,3 +96,52 @@ test(
     assert.deepEqual(iterated.sort(), expect)
   },
 )
+
+test('a Glob gives the same results each time', { skip }, async () => {
+  // a/symlink/a/b/c is a link, and the last `**` starts at it
+  const g = new Glob('a/**/c/**', { posix: true })
+  const first = g.walkSync().sort()
+  assert.equal(first.includes('a/symlink/a/b/c/a/b/c'), true)
+  assert.equal(first.length, 10)
+  assert.deepEqual(g.walkSync().sort(), first)
+  assert.deepEqual((await g.walk()).sort(), first)
+  assert.deepEqual([...g.iterateSync()].sort(), first)
+})
+
+test('a globstar follows one symlink on each path', { skip }, async () => {
+  const cwd = testdir({
+    x: { b1: {}, b2: {} },
+    t1: { k: '' },
+    t2: { k: '' },
+    u: { f: '' },
+  })
+  symlinkSync('../../t1', `${cwd}/x/b1/c`)
+  symlinkSync('../../t2', `${cwd}/x/b2/c`)
+  symlinkSync('../u', `${cwd}/t1/s`)
+  symlinkSync('../u', `${cwd}/t2/s`)
+  const opt = { cwd, posix: true }
+
+  // the `**` starts at each of the c links, and finds the s links
+  const each = [
+    'x/b1/c',
+    'x/b1/c/k',
+    'x/b1/c/s',
+    'x/b2/c',
+    'x/b2/c/k',
+    'x/b2/c/s',
+  ]
+  assert.deepEqual(glob.globSync('x/*/*/**', opt).sort(), each)
+  assert.deepEqual((await glob('x/*/*/**', opt)).sort(), each)
+
+  // Both patterns have `**/k` at x. Only the `**` that is not the first
+  // portion of its pattern follows a link.
+  const k = ['t1/k', 't2/k', 'x/b1/c/k', 'x/b2/c/k']
+  assert.deepEqual(glob.globSync('**/k', opt).sort(), ['t1/k', 't2/k'])
+  for (const patterns of [
+    ['**/k', '*/**/k'],
+    ['*/**/k', '**/k'],
+  ]) {
+    assert.deepEqual(glob.globSync(patterns, opt).sort(), k)
+    assert.deepEqual((await glob(patterns, opt)).sort(), k)
+  }
+})

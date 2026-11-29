@@ -46,7 +46,6 @@ export class Pattern {
   #isDrive?: boolean
   #isUNC?: boolean
   #isAbsolute?: boolean
-  #followGlobstar: boolean = true
 
   constructor(
     patternList: MMPattern[],
@@ -263,24 +262,11 @@ export class Pattern {
   }
 
   /**
-   * Check to see if the current globstar pattern is allowed to follow
-   * a symbolic link.
+   * True if the current globstar pattern is allowed to follow a
+   * symbolic link. A globstar that is the first portion of the
+   * pattern is not.
    */
   checkFollowGlobstar(): boolean {
-    return !(
-      this.#index === 0 ||
-      !this.isGlobstar() ||
-      !this.#followGlobstar
-    )
-  }
-
-  /**
-   * Mark that the current globstar pattern is following a symbolic link
-   */
-  markFollowGlobstar(): boolean {
-    if (this.#index === 0 || !this.isGlobstar() || !this.#followGlobstar)
-      return false
-    this.#followGlobstar = false
-    return true
+    return this.#index !== 0 && this.isGlobstar()
   }
 }

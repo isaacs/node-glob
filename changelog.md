@@ -25,6 +25,15 @@
 - A walk adds no `abort` listener to the `signal`, so a signal
   that many walks share does not keep the walks and their results
   in memory.
+- Fix: a `Glob` object gives the same results each time that it
+  walks. A `**` kept the fact that it had followed a symbolic
+  link, so a second walk, or another branch of a sync walk, did
+  not follow a link that it had to follow.
+- Fix: two patterns that come to the same `**` portion at the
+  same directory, such as `**/x` and `*/**/x`, each follow
+  symbolic links by their own rule.
+- `Pattern` objects have no state that a walk changes.
+  `Pattern#markFollowGlobstar()` is removed.
 - A custom `ignore` object that throws makes `glob()` reject, in
   place of an uncaught exception.
 - `GlobUtil` and `GlobStream` are removed. `GlobWalker` does all

@@ -17,9 +17,10 @@ import type { GlobWalkerOpts } from './walker.js'
  * full path, because path-scurry can make a new Path object for the
  * same path once its cache of children is full.
  *
- * The cache must not be shared by all of the steps of a walk. Two `**`
- * portions of different patterns have the same glob string, but they
- * do not follow the same symbolic links.
+ * A `**` that is the first portion of its pattern has the same glob
+ * string as one that is not, but only the second one follows a
+ * symbolic link. The cache does not store the first kind, and a lookup
+ * is always for a pattern that comes after another portion.
  *
  * {@link Processor.processPatterns} only looks up a pattern that comes
  * after a string portion of one of the walk's patterns, so only those
@@ -68,7 +69,12 @@ export class HasWalkedCache {
   }
   storeWalked(target: Path, pattern: Pattern) {
     const g = pattern.globString()
-    if (!this.#lookups.has(g)) return
+    if (
+      !this.#lookups.has(g) ||
+      (pattern.isGlobstar() && !pattern.checkFollowGlobstar())
+    ) {
+      return
+    }
     const fullpath = target.fullpath()
     const cached = this.#find(fullpath)
     if (cached) cached.add(g)
@@ -164,8 +170,16 @@ export class SubWalks {
     if (i >= 0) {
       const subs = this.patterns[i] as Pattern[]
       const g = pattern.globString()
+      // Two patterns with the same glob string do the same walk,
+      // unless only one of them is a `**` that follows a symbolic link.
+      const follow = pattern.checkFollowGlobstar()
       for (const p of subs) {
-        if (p === pattern || p.globString() === g) return
+        if (
+          p === pattern ||
+          (p.globString() === g && p.checkFollowGlobstar() === follow)
+        ) {
+          return
+        }
       }
       subs.push(pattern)
     } else {
@@ -256,9 +270,10 @@ export class Processor {
       } else if (p === GLOBSTAR) {
         // if no rest, match and subwalk pattern
         // if rest, process rest and subwalk pattern
-        // if it's a symlink, but we didn't get here by way of a
-        // globstar match (meaning it's the first time THIS globstar
-        // has traversed a symlink), then we follow it. Otherwise, stop.
+        // If it's a symlink, then we didn't get here by way of a
+        // globstar match, because a globstar does not walk a symlink
+        // with the same pattern. So the globstar starts here, and it
+        // follows this one symlink.
         if (
           !t.isSymbolicLink() ||
           this.follow ||
@@ -383,17 +398,16 @@ export class EntryResults {
         this.#match(i, absolute)
       }
       if (e.canReaddir(i)) {
-        // if we're in follow mode or it's not a symlink, just keep
-        // testing the same pattern. If there's more after the globstar,
-        // then this symlink consumes the globstar. If not, then we can
-        // follow at most ONE symlink along the way, so we mark it, which
-        // also checks to ensure that it wasn't already marked.
+        // If we're in follow mode or it's not a symlink, just keep
+        // testing the same pattern. A globstar follows at most ONE
+        // symlink, so the walk of a symlink does not get the globstar.
+        // If there's more after the globstar, then this symlink
+        // consumes the globstar, and the walk gets the rest. If not,
+        // then there is nothing to walk.
         if (this.follow || !e.isSymbolicLink(i)) {
           this.subwalks.addEntry(e.path(i), pattern)
         } else if (rest && pattern.checkFollowGlobstar()) {
           this.subwalks.addEntry(e.path(i), rest)
-        } else if (pattern.markFollowGlobstar()) {
-          this.subwalks.addEntry(e.path(i), pattern)
         }
       }
     }
