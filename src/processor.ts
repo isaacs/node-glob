@@ -16,16 +16,47 @@ import type { GlobWalkerOpts } from './walker.js'
  * the other steps that share it see it too. Paths are keyed by their
  * full path, because path-scurry can make a new Path object for the
  * same path once its cache of children is full.
+ *
+ * The cache must not be shared by all of the steps of a walk. Two `**`
+ * portions of different patterns have the same glob string, but they
+ * do not follow the same symbolic links.
+ *
+ * {@link Processor.processPatterns} only looks up a pattern that comes
+ * after a string portion of one of the walk's patterns, so only those
+ * patterns are stored. A walk of patterns like `**\/*.js` stores
+ * nothing, and all of its steps use the same cache object.
  */
 export class HasWalkedCache {
   parent?: HasWalkedCache
   store?: Map<string, Set<string>>
-  constructor(parent?: HasWalkedCache) {
-    this.parent = parent
+  // the glob strings of the patterns that can be looked up
+  #lookups: Set<string>
+
+  /**
+   * @param from All of the patterns that the walk starts with, or the
+   * cache of the step that led to this one.
+   */
+  constructor(from: Pattern[] | HasWalkedCache) {
+    if (from instanceof HasWalkedCache) {
+      this.parent = from
+      this.#lookups = from.#lookups
+      return
+    }
+    this.#lookups = new Set()
+    for (const pattern of from) {
+      let p: Pattern | null = pattern
+      let rest: Pattern | null
+      while (p && (rest = p.rest())) {
+        if (p.isString()) this.#lookups.add(rest.globString())
+        p = rest
+      }
+    }
   }
+
   copy() {
-    return new HasWalkedCache(this)
+    return this.#lookups.size ? new HasWalkedCache(this) : this
   }
+
   // the set for the path in this cache, or the closest one before it
   #find(fullpath: string): Set<string> | undefined {
     const set = this.store?.get(fullpath)
@@ -36,14 +67,12 @@ export class HasWalkedCache {
     return !!this.#find(target.fullpath())?.has(pattern.globString())
   }
   storeWalked(target: Path, pattern: Pattern) {
+    const g = pattern.globString()
+    if (!this.#lookups.has(g)) return
     const fullpath = target.fullpath()
     const cached = this.#find(fullpath)
-    if (cached) cached.add(pattern.globString())
-    else
-      (this.store ??= new Map()).set(
-        fullpath,
-        new Set([pattern.globString()]),
-      )
+    if (cached) cached.add(g)
+    else (this.store ??= new Map()).set(fullpath, new Set([g]))
   }
 }
 
@@ -177,12 +206,11 @@ export class Processor {
   dot: boolean
   opts: GlobWalkerOpts
 
-  constructor(opts: GlobWalkerOpts, hasWalkedCache?: HasWalkedCache) {
+  constructor(opts: GlobWalkerOpts, hasWalkedCache: HasWalkedCache) {
     this.opts = opts
     this.follow = !!opts.follow
     this.dot = !!opts.dot
-    this.hasWalkedCache =
-      hasWalkedCache ? hasWalkedCache.copy() : new HasWalkedCache()
+    this.hasWalkedCache = hasWalkedCache
   }
 
   processPatterns(target: Path, patterns: Pattern[]) {
@@ -280,16 +308,17 @@ export class Processor {
   }
 
   child() {
-    return new Processor(this.opts, this.hasWalkedCache)
+    return new Processor(this.opts, this.hasWalkedCache.copy())
   }
 
   // Return a new Processor containing the subwalks for each
   // child entry, and a set of matches, and
-  // a hasWalkedCache that's a copy of this one.
+  // the same hasWalkedCache as this one. Only processPatterns()
+  // adds to the cache, so the results do not need a copy of it.
   // The patterns are the subwalk patterns of the entries' parent.
   filterEntries(patterns: Pattern[], entries: Path[]): Processor {
     // put matches and entry walks into the results processor
-    const results = this.child()
+    const results = new Processor(this.opts, this.hasWalkedCache)
     for (const e of entries) {
       for (const pattern of patterns) {
         const absolute = pattern.isAbsolute()

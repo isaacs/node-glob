@@ -56,5 +56,43 @@ test(
     ).sort((a, b) => a.localeCompare(b))
     assert.deepEqual(syncResult, asyncResult)
     assert.deepEqual(syncResult, ['dir_baz/bar/foo/foo.txt'])
+    // this walk knows the type of each link target before it finds
+    // the link
+    const all = glob
+      .globSync('**', { follow, nodir, cwd, posix })
+      .sort((a, b) => a.localeCompare(b))
+    assert.deepEqual(all, [
+      'dir_bar/foo/foo.txt',
+      'dir_baz/bar/foo/foo.txt',
+      'dir_foo/foo.txt',
+    ])
+  },
+)
+
+test(
+  'each pattern follows symlinks with its own globstar',
+  { skip },
+  async () => {
+    // Both patterns get to a/symlink/a/b/c with a `**` as the rest of the
+    // pattern. Only the first one can follow that link.
+    const patterns = ['*/symlink/{a,b}/**', '**/b/c/**']
+    const expect = [
+      'a/b/c',
+      'a/b/c/d',
+      'a/symlink/a',
+      'a/symlink/a/b',
+      'a/symlink/a/b/c',
+      'a/symlink/a/b/c/a',
+      'a/symlink/a/b/c/a/b',
+      'a/symlink/a/b/c/a/b/c',
+    ]
+    const posix = true
+    assert.deepEqual(glob.globSync(patterns, { posix }).sort(), expect)
+    assert.deepEqual((await glob(patterns, { posix })).sort(), expect)
+    const iterated: string[] = []
+    for await (const p of glob.globIterate(patterns, { posix })) {
+      iterated.push(p)
+    }
+    assert.deepEqual(iterated.sort(), expect)
   },
 )

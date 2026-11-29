@@ -16,7 +16,7 @@ import { Ignore } from './ignore.js'
 
 // a single minimatch set entry with 1 or more parts
 import type { Pattern } from './pattern.js'
-import { MatchRecord, Processor } from './processor.js'
+import { HasWalkedCache, MatchRecord, Processor } from './processor.js'
 
 const { ABSOLUTE, IF_DIR } = MatchRecord
 
@@ -380,7 +380,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   }
 
   #start() {
-    this.#push(this.path, this.patterns, new Processor(this.opts))
+    this.#push(
+      this.path,
+      this.patterns,
+      new Processor(this.opts, new HasWalkedCache(this.patterns)),
+    )
   }
 
   // run one step, return false when there are no more steps
