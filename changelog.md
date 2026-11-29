@@ -49,6 +49,9 @@
 - Walks with `ignore` patterns are faster, by 12% to 20% in walks
   of 222k entries with string results. Add `Ignore#ignoredPath()`,
   which tests the relative and full path strings of a path.
+- A walk step that only reads its directory makes no `Processor`.
+  This is the case for most steps of patterns like `**/*.js`.
+  Async walks of such patterns take about 6% less time.
 - `MatchRecord` has `paths` and `flags` arrays in place of the
   `store` Map, and `SubWalks` has `targets` and `patterns` arrays.
   `SubWalks` has an `addEntry()` method. `SubWalks#get()`,

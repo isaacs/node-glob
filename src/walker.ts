@@ -173,6 +173,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   #patterns: Pattern[][] = []
   #processors: Processor[] = []
   #matched: boolean[] = []
+  // #reads[i] is true if step i only reads its target, see
+  // #onlyReads(). Then #processors[i] is the Processor of the step
+  // that found the target.
+  #reads: boolean[] = []
   // the async walk does not start a step while it holds this many
   // matches that the iterator has not given yet
   #limit = Infinity
@@ -445,11 +449,13 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     patterns: Pattern[],
     processor: Processor,
     matched: boolean,
+    reads: boolean,
   ) {
     this.#targets.push(target)
     this.#patterns.push(patterns)
     this.#processors.push(processor)
     this.#matched.push(matched)
+    this.#reads.push(reads)
   }
 
   // add the matches that the processor found, other than `skip`
@@ -509,30 +515,84 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       const t = targets[i] as Path
       // a match can find out that the target is not a directory
       if (t.canReaddir()) {
-        this.#push(
-          t,
-          subs[i] as Pattern[],
-          processor.child(),
-          track && (matched[i] as boolean),
-        )
+        const p = subs[i] as Pattern[]
+        const m = track && (matched[i] as boolean)
+        const reads = this.#onlyReads(t, p, m, processor)
+        this.#push(t, p, reads ? processor : processor.child(), m, reads)
       }
     }
   }
 
-  // Run the next step up to the point where it must read directories.
-  // Return the processor for the entries of those directories, or
-  // undefined when there are no more steps.
-  #step(sync: boolean): Processor | undefined {
+  // True if the step for a target with these patterns does nothing
+  // but read the target, and test its entries against the same
+  // patterns. Such a step needs no Processor of its own. That is the
+  // case if each pattern starts with a portion that has magic, or
+  // with a `**` that adds no match at the target, and the
+  // HasWalkedCache does not store it.
+  #onlyReads(
+    t: Path,
+    patterns: Pattern[],
+    matched: boolean,
+    processor: Processor,
+  ): boolean {
+    if (t.isSymbolicLink() && !this.opts.follow) return false
+    const cache = processor.hasWalkedCache
+    for (const p of patterns) {
+      if (cache.stores(p)) return false
+      if (p.isMatcher()) continue
+      if (!p.isGlobstar()) return false
+      const rest = p.rest()
+      if (!rest) {
+        // the step adds the target, unless it is a match already
+        if (!matched) return false
+        continue
+      }
+      const rp = rest.pattern()
+      if (rp === '' || rp === '.' || rp === '..') return false
+    }
+    return true
+  }
+
+  // Run the next step, up to the point where it reads directories.
+  // Return false when there are no more steps.
+  #step(sync: boolean): boolean {
     const target = this.#targets.pop()
-    if (!target) return undefined
+    if (!target) return false
     const patterns = this.#patterns.pop() as Pattern[]
     const processor = this.#processors.pop() as Processor
     const matched = this.#matched.pop()
-    if (!this.#childrenIgnored(target)) {
-      processor.processPatterns(target, patterns)
-      this.#matchAll(processor, sync, matched ? target : undefined)
+    const reads = this.#reads.pop()
+    if (this.#childrenIgnored(target)) return true
+    if (reads) {
+      this.#read(target, patterns, processor, sync)
+      return true
     }
-    return processor
+    processor.processPatterns(target, patterns)
+    this.#matchAll(processor, sync, matched ? target : undefined)
+    const { targets, patterns: subs } = processor.subwalks
+    for (let i = 0; i < targets.length; i++) {
+      this.#read(targets[i] as Path, subs[i] as Pattern[], processor, sync)
+    }
+    return true
+  }
+
+  // read a directory, and filter its entries
+  #read(
+    t: Path,
+    patterns: Pattern[],
+    processor: Processor,
+    sync: boolean,
+  ) {
+    if (!this.#shouldRead(t)) return
+    if (sync) {
+      this.#entries(t.readdirLazySync(), patterns, processor, true)
+    } else {
+      this.#pending++
+      t.readdirLazyCB(
+        entries => this.#onReaddir(entries, patterns, processor),
+        true,
+      )
+    }
   }
 
   // true if the walk must read the directory
@@ -549,27 +609,14 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       this.patterns,
       new Processor(this.opts, new HasWalkedCache(this.patterns)),
       false,
+      false,
     )
   }
 
   // run one step, return false when there are no more steps
   #stepSync(): boolean {
     if (this.signal?.aborted) throw this.signal.reason
-    const processor = this.#step(true)
-    if (!processor) return false
-    const { targets, patterns } = processor.subwalks
-    for (let i = 0; i < targets.length; i++) {
-      const t = targets[i] as Path
-      if (this.#shouldRead(t)) {
-        this.#entries(
-          t.readdirLazySync(),
-          patterns[i] as Pattern[],
-          processor,
-          true,
-        )
-      }
-    }
-    return true
+    return this.#step(true)
   }
 
   #startSync() {
@@ -615,6 +662,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#patterns = []
     this.#processors = []
     this.#matched = []
+    this.#reads = []
     this.#onEnd?.()
     for (const w of this.#waiting.splice(0)) {
       if (this.#failure) {
@@ -671,19 +719,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
           this.#waiting.shift()?.resolve(this.#take())
         }
         if (this.matches.length - this.#taken >= this.#limit) break
-        const processor = this.#step(false)
-        if (!processor) break
-        const { targets, patterns } = processor.subwalks
-        for (let i = 0; i < targets.length; i++) {
-          const t = targets[i] as Path
-          if (!this.#shouldRead(t)) continue
-          const subs = patterns[i] as Pattern[]
-          this.#pending++
-          t.readdirLazyCB(
-            entries => this.#onReaddir(entries, subs, processor),
-            true,
-          )
-        }
+        if (!this.#step(false)) break
       }
     } catch (er) {
       this.#fail(er)

@@ -54,6 +54,17 @@ export class HasWalkedCache {
     }
   }
 
+  /**
+   * True if {@link HasWalkedCache.storeWalked} stores the pattern.
+   */
+  stores(pattern: Pattern): boolean {
+    return (
+      this.#lookups.size !== 0 &&
+      this.#lookups.has(pattern.globString()) &&
+      !(pattern.isGlobstar() && !pattern.checkFollowGlobstar())
+    )
+  }
+
   copy() {
     return this.#lookups.size ? new HasWalkedCache(this) : this
   }
@@ -68,13 +79,8 @@ export class HasWalkedCache {
     return !!this.#find(target.fullpath())?.has(pattern.globString())
   }
   storeWalked(target: Path, pattern: Pattern) {
+    if (!this.stores(pattern)) return
     const g = pattern.globString()
-    if (
-      !this.#lookups.has(g) ||
-      (pattern.isGlobstar() && !pattern.checkFollowGlobstar())
-    ) {
-      return
-    }
     const fullpath = target.fullpath()
     const cached = this.#find(fullpath)
     if (cached) cached.add(g)
@@ -454,7 +460,13 @@ export class EntryResults {
     absolute: boolean,
   ) {
     const e = this.entries
-    // should never happen?
+    // Most entries do not have the name. Two names that start with
+    // different ASCII characters, in any case, are not the same, and
+    // unicode normalization does not change that. This test is much
+    // faster than isNamed().
+    const a = p.charCodeAt(0)
+    const b = e.name(i).charCodeAt(0)
+    if (a < 128 && b < 128 && (a | 32) !== (b | 32)) return
     if (!e.isNamed(i, p)) return
     if (!rest) {
       this.#match(i, absolute)
