@@ -1,7 +1,7 @@
 // synchronous utility for filtering entries and calculating subwalks
 
 import { GLOBSTAR } from 'minimatch'
-import type { Path } from 'path-scurry'
+import type { DirEntries, Path } from 'path-scurry'
 import type { MMMatcher, MMPattern, Pattern } from './pattern.js'
 import type { GlobWalkerOpts } from './walker.js'
 
@@ -103,21 +103,6 @@ export class MatchRecord {
     }
     if (i === -1) this.#index?.set(target, paths.length)
     this.#set(i, target, absolute, ifDir)
-  }
-
-  /**
-   * Add a match that is not in the record, unless it is the last one
-   * added. This is faster than {@link MatchRecord.add}. Do not use both
-   * methods on the same record.
-   */
-  addEntry(target: Path, absolute: boolean, ifDir: boolean) {
-    const i = this.paths.length - 1
-    this.#set(
-      i >= 0 && this.paths[i] === target ? i : -1,
-      target,
-      absolute,
-      ifDir,
-    )
   }
 
   #set(i: number, target: Path, absolute: boolean, ifDir: boolean) {
@@ -311,55 +296,104 @@ export class Processor {
     return new Processor(this.opts, this.hasWalkedCache.copy())
   }
 
-  // Return a new Processor containing the subwalks for each
-  // child entry, and a set of matches, and
-  // the same hasWalkedCache as this one. Only processPatterns()
-  // adds to the cache, so the results do not need a copy of it.
-  // The patterns are the subwalk patterns of the entries' parent.
-  filterEntries(patterns: Pattern[], entries: Path[]): Processor {
-    // put matches and entry walks into the results processor
-    const results = new Processor(this.opts, this.hasWalkedCache)
-    for (const e of entries) {
+  // Test each entry of a directory against the subwalk patterns of
+  // the directory. Only processPatterns() adds to the hasWalkedCache,
+  // so the steps for the results get a copy of the one that this
+  // Processor has.
+  filterEntries(patterns: Pattern[], entries: DirEntries): EntryResults {
+    const results = new EntryResults(entries, this.dot, this.follow)
+    const { matches, matched, subwalks } = results
+    const { targets } = subwalks
+    for (let i = 0; i < entries.length; i++) {
+      const m = matches.length
       for (const pattern of patterns) {
         const absolute = pattern.isAbsolute()
         const p = pattern.pattern()
         const rest = pattern.rest()
         if (p === GLOBSTAR) {
-          results.testGlobstar(e, pattern, rest, absolute)
+          results.testGlobstar(i, pattern, rest, absolute)
         } else if (typeof p === 'object') {
-          results.testMatcher(e, p, rest, absolute)
+          results.testMatcher(i, p, rest, absolute)
         } else {
-          results.testString(e, p, rest, absolute)
+          results.testString(i, p, rest, absolute)
         }
+      }
+      while (matched.length < targets.length) {
+        matched.push(matches.length > m)
       }
     }
     return results
   }
+}
+
+/**
+ * The matches and the subwalks that {@link Processor.filterEntries}
+ * found in the entries of a directory.
+ *
+ * The test methods test entry `i`. They make the Path object of the
+ * entry only if a later step must walk it.
+ */
+export class EntryResults {
+  entries: DirEntries
+  /**
+   * The numbers of the entries that match, in ascending order.
+   */
+  matches: number[] = []
+  /**
+   * `absolute[k]` is true if the result for `matches[k]` is an
+   * absolute path.
+   */
+  absolute: boolean[] = []
+  subwalks = new SubWalks()
+  /**
+   * `matched[k]` is true if `subwalks.targets[k]` is an entry that is
+   * also one of the matches.
+   */
+  matched: boolean[] = []
+  dot: boolean
+  follow: boolean
+
+  constructor(entries: DirEntries, dot: boolean, follow: boolean) {
+    this.entries = entries
+    this.dot = dot
+    this.follow = follow
+  }
+
+  // Add entry i, which is not in the matches unless it is the last one.
+  // The result is absolute only if all of its matches are absolute.
+  #match(i: number, absolute: boolean) {
+    const k = this.matches.length - 1
+    if (k >= 0 && this.matches[k] === i) {
+      if (!absolute) this.absolute[k] = false
+    } else {
+      this.matches.push(i)
+      this.absolute.push(absolute)
+    }
+  }
 
   testGlobstar(
-    e: Path,
+    i: number,
     pattern: Pattern,
     rest: Pattern | null,
     absolute: boolean,
   ) {
-    if (this.dot || !e.name.startsWith('.')) {
+    const e = this.entries
+    if (this.dot || !e.name(i).startsWith('.')) {
       if (!pattern.hasMore()) {
-        this.matches.addEntry(e, absolute, false)
+        this.#match(i, absolute)
       }
-      if (e.canReaddir()) {
+      if (e.canReaddir(i)) {
         // if we're in follow mode or it's not a symlink, just keep
         // testing the same pattern. If there's more after the globstar,
         // then this symlink consumes the globstar. If not, then we can
         // follow at most ONE symlink along the way, so we mark it, which
         // also checks to ensure that it wasn't already marked.
-        if (this.follow || !e.isSymbolicLink()) {
-          this.subwalks.addEntry(e, pattern)
-        } else if (e.isSymbolicLink()) {
-          if (rest && pattern.checkFollowGlobstar()) {
-            this.subwalks.addEntry(e, rest)
-          } else if (pattern.markFollowGlobstar()) {
-            this.subwalks.addEntry(e, pattern)
-          }
+        if (this.follow || !e.isSymbolicLink(i)) {
+          this.subwalks.addEntry(e.path(i), pattern)
+        } else if (rest && pattern.checkFollowGlobstar()) {
+          this.subwalks.addEntry(e.path(i), rest)
+        } else if (pattern.markFollowGlobstar()) {
+          this.subwalks.addEntry(e.path(i), pattern)
         }
       }
     }
@@ -374,39 +408,44 @@ export class Processor {
         rp !== '' &&
         rp !== '.'
       ) {
-        this.testString(e, rp, rest.rest(), absolute)
+        this.testString(i, rp, rest.rest(), absolute)
       } else if (rp === '..') {
-        // ubq: not measured: .. at the fs root
-        const ep = e.parent || e
-        this.subwalks.add(ep, rest)
+        this.subwalks.add(e.dir, rest)
       } else if (typeof rp === 'object') {
-        this.testMatcher(e, rp, rest.rest(), absolute)
+        this.testMatcher(i, rp, rest.rest(), absolute)
       }
     }
   }
 
   testMatcher(
-    e: Path,
+    i: number,
     p: MMMatcher,
     rest: Pattern | null,
     absolute: boolean,
   ) {
+    const e = this.entries
     // an entry name is one path portion, with no `/`
-    if (!p.testUnchecked(e.name)) return
+    if (!p.testUnchecked(e.name(i))) return
     if (!rest) {
-      this.matches.addEntry(e, absolute, false)
-    } else {
-      this.subwalks.addEntry(e, rest)
+      this.#match(i, absolute)
+    } else if (e.canReaddir(i)) {
+      this.subwalks.addEntry(e.path(i), rest)
     }
   }
 
-  testString(e: Path, p: string, rest: Pattern | null, absolute: boolean) {
+  testString(
+    i: number,
+    p: string,
+    rest: Pattern | null,
+    absolute: boolean,
+  ) {
+    const e = this.entries
     // should never happen?
-    if (!e.isNamed(p)) return
+    if (!e.isNamed(i, p)) return
     if (!rest) {
-      this.matches.addEntry(e, absolute, false)
-    } else {
-      this.subwalks.addEntry(e, rest)
+      this.#match(i, absolute)
+    } else if (e.canReaddir(i)) {
+      this.subwalks.addEntry(e.path(i), rest)
     }
   }
 }

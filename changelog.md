@@ -18,7 +18,7 @@
   the first call to `next()`. After the `signal` aborts, `next()`
   fails with the abort reason.
 - Much faster walks. In the benchmarks in the readme, the total
-  time is about 28% less for `globSync()` and about 35% less for
+  time is about 33% less for `globSync()` and about 37% less for
   `glob()` than in version 14.
 - `glob()` no longer waits for a Promise for each match that
   needs no file system call, so it is faster.
@@ -29,12 +29,21 @@
   place of an uncaught exception.
 - `GlobUtil` and `GlobStream` are removed. `GlobWalker` does all
   of the walks.
+- A walk reads directories with `Path#readdirLazySync()` and
+  `Path#readdirLazyCB()` from path-scurry 4.1. It makes a `Path`
+  object for a directory entry only if it walks the entry, or if
+  the result needs the object. String results need it with
+  `ignore`, `stat`, or `realpath`, and for patterns that can
+  match the same path two times.
 - `MatchRecord` has `paths` and `flags` arrays in place of the
   `store` Map, and `SubWalks` has `targets` and `patterns` arrays.
-  Both have an `addEntry()` method. `SubWalks#get()`, `entries()`,
-  and `keys()`, and `Processor#subwalkTargets()` are removed.
-  `Processor#filterEntries()` takes the patterns in place of the
-  parent Path.
+  `SubWalks` has an `addEntry()` method. `SubWalks#get()`,
+  `entries()`, and `keys()`, and `Processor#subwalkTargets()` are
+  removed.
+- `Processor#filterEntries()` takes the patterns and a path-scurry
+  `DirEntries` object, and returns an `EntryResults` object. The
+  `testGlobstar()`, `testMatcher()`, and `testString()` methods are
+  on `EntryResults`, and take the number of the entry.
 - `GlobWalker#seen` stays empty when the walk can not add the same
   path two times, such as for `**`, `**/*.js`, or
   `src/**/*.{js,ts}`.

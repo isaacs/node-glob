@@ -53,3 +53,17 @@ test('posix relative paths at the cwd, above it, and below it', () => {
     ['.', '..', 'a/b', 'a/b/c'],
   )
 })
+
+test('entries of a root directory', () => {
+  // the walk with file types gives Path objects for the same entries
+  const paths = globSync('*', { cwd: '/', dot: true, withFileTypes: true })
+  assert.equal(paths.length > 0, true)
+  assert.deepEqual(
+    globSync('*', { cwd: '/', dot: true, absolute: true, posix: true }),
+    paths.map(p => p.fullpathPosix()),
+  )
+  assert.deepEqual(
+    globSync('*', { cwd: '/', dot: true }),
+    paths.map(p => p.relative()),
+  )
+})

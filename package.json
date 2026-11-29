@@ -81,7 +81,7 @@
   },
   "dependencies": {
     "minimatch": "^11.0.5",
-    "path-scurry": "^4.0.0"
+    "path-scurry": "^4.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

@@ -5,7 +5,7 @@
  * @module
  */
 import type { Form } from 'minimatch'
-import type { Path } from 'path-scurry'
+import type { DirEntries, Path } from 'path-scurry'
 import { ITERATE_BUFFER } from 'path-scurry'
 import type { IgnoreLike } from './ignore.js'
 import { Ignore } from './ignore.js'
@@ -142,6 +142,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   matches: Result<O>[] = []
   // false if the patterns can not match the same path two times
   #dedupe: boolean
+  // true if the walk can make the result for a directory entry from
+  // its name and type, with no Path object
+  #strings: boolean
   #ignore?: IgnoreLike
   #sep: '\\' | '/'
   signal?: AbortSignal
@@ -152,6 +155,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // before the name of an entry in it, if that gives its relative path
   #relParent?: Path
   #relPrefix?: string
+  // the directory of the last absolute match of a directory entry, and
+  // the string to put before the name of an entry in it
+  #absParent?: Path
+  #absPrefix = ''
 
   // an iterator gives matches[#taken] next
   #taken = 0
@@ -196,6 +203,12 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.maxDepth = opts.maxDepth || Infinity
     this.signal = opts.signal
     this.#dedupe = !!opts.realpath || !matchEachPathOnce(patterns)
+    this.#strings = !(
+      this.#dedupe ||
+      this.#ignore ||
+      opts.withFileTypes ||
+      opts.stat
+    )
   }
 
   #ignored(path: Path): boolean {
@@ -313,9 +326,21 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // posix option. Matches come in groups from the same directory, so
   // this keeps the relative path of the last directory.
   #relative(e: Path): string {
-    const posix = this.opts.posix
     const p = e.parent
-    if (p && p !== this.#relParent) {
+    const pre = p && this.#relativePrefix(p)
+    return (
+      pre !== undefined ? pre + e.name
+      : this.opts.posix ? e.relativePosix()
+      : e.relative()
+    )
+  }
+
+  // The string to put before the name of an entry of p, to make the
+  // relative path of the entry. This is undefined if that does not
+  // give the relative path.
+  #relativePrefix(p: Path): string | undefined {
+    if (p !== this.#relParent) {
+      const posix = this.opts.posix
       const pv = posix ? p.relativePosix() : p.relative()
       this.#relParent = p
       // path-scurry sets the relative path of the cwd and of each
@@ -323,14 +348,51 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       // Their parent is a root, or has a relative path of `..` parts.
       this.#relPrefix =
         !p.parent || pv.endsWith('..') ? undefined
-        : pv ? pv + (posix ? '/' : e.sep)
+        : pv ? pv + (posix ? '/' : p.sep)
         : ''
     }
-    return (
-      p && this.#relPrefix !== undefined ? this.#relPrefix + e.name
-      : posix ? e.relativePosix()
-      : e.relative()
-    )
+    return this.#relPrefix
+  }
+
+  // Add the match of entry i, if the result is a string that the walk
+  // can make with no Path object for the entry. Return false if the
+  // match needs the Path object.
+  #matchEntry(entries: DirEntries, i: number, absolute: boolean): boolean {
+    const { opts } = this
+    if (
+      !this.#strings ||
+      entries.cached(i) ||
+      entries.isUnknown(i) ||
+      (opts.follow && opts.nodir && entries.isSymbolicLink(i))
+    ) {
+      return false
+    }
+    const isDir = entries.isDirectory(i)
+    if (isDir && opts.nodir) return true
+    const mark = isDir && opts.mark ? this.#sep : ''
+    const { dir } = entries
+    if (opts.absolute ?? absolute) {
+      if (dir !== this.#absParent) {
+        this.#absParent = dir
+        this.#absPrefix =
+          opts.posix ?
+            dir.fullpathPosix() + (dir.parent ? '/' : '')
+          : dir.fullpath() + (dir.parent ? dir.sep : '')
+      }
+      this.matches.push(
+        (this.#absPrefix + entries.name(i) + mark) as Result<O>,
+      )
+      return true
+    }
+    const pre = this.#relativePrefix(dir)
+    if (pre === undefined) return false
+    const rel = pre + entries.name(i)
+    const dot =
+      opts.dotRelative && !rel.startsWith(`..${this.#sep}`) ?
+        `.${this.#sep}`
+      : ''
+    this.matches.push((dot + rel + mark) as Result<O>)
+    return true
   }
 
   async match(e: Path, absolute: boolean, ifDir: boolean): Promise<void> {
@@ -357,63 +419,67 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
 
   // add the matches that the processor found, other than `skip`
   #matchAll(processor: Processor, sync: boolean, skip?: Path) {
-    const { realpath, stat, follow, nodir } = this.opts
     const { paths, flags } = processor.matches
     for (let i = 0; i < paths.length; i++) {
       const m = paths[i] as Path
       if (m === skip) continue
       const n = flags[i] as number
-      const absolute = !!(n & ABSOLUTE)
-      const ifDir = !!(n & IF_DIR)
-      if (
-        sync ||
-        !(
-          realpath ||
-          stat ||
-          m.isUnknown() ||
-          (follow && nodir && m.isSymbolicLink())
-        )
-      ) {
-        // matchSync makes no async file system call. It tests that the
-        // path it adds is not ignored, which is m without realpath.
-        if (realpath && this.#ignored(m)) continue
-        this.matchSync(m, absolute, ifDir)
-      } else {
-        if (this.#ignored(m)) continue
-        this.#pending++
-        this.match(m, absolute, ifDir).then(this.#onMatch, this.#fail)
-      }
+      this.#matchOne(m, !!(n & ABSOLUTE), !!(n & IF_DIR), sync)
+    }
+  }
+
+  #matchOne(m: Path, absolute: boolean, ifDir: boolean, sync: boolean) {
+    const { realpath, stat, follow, nodir } = this.opts
+    if (
+      sync ||
+      !(
+        realpath ||
+        stat ||
+        m.isUnknown() ||
+        (follow && nodir && m.isSymbolicLink())
+      )
+    ) {
+      // matchSync makes no async file system call. It tests that the
+      // path it adds is not ignored, which is m without realpath.
+      if (realpath && this.#ignored(m)) return
+      this.matchSync(m, absolute, ifDir)
+    } else {
+      if (this.#ignored(m)) return
+      this.#pending++
+      this.match(m, absolute, ifDir).then(this.#onMatch, this.#fail)
     }
   }
 
   // filter the entries of a directory, and add the steps to walk them
   #entries(
-    entries: Path[],
+    entries: DirEntries,
     patterns: Pattern[],
     processor: Processor,
     sync: boolean,
   ) {
     const proc = processor.filterEntries(patterns, entries)
-    this.#matchAll(proc, sync)
+    const { matches, absolute, matched } = proc
+    for (let k = 0; k < matches.length; k++) {
+      const i = matches[k] as number
+      const abs = absolute[k] as boolean
+      if (!this.#matchEntry(entries, i, abs)) {
+        this.#matchOne(entries.path(i), abs, false, sync)
+      }
+    }
     const { targets, patterns: subs } = proc.subwalks
-    const { paths } = proc.matches
-    // Without dedupe, the targets and the matches are both in the same
-    // order as the entries, so one pass finds the targets that match.
+    // Without dedupe, the step for a target that is a match does not
+    // add it again.
     const track = !this.#dedupe
-    let e = 0
-    let m = 0
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i] as Path
-      let matched = false
-      if (track) {
-        for (; e < entries.length && entries[e] !== t; e++) {
-          if (m < paths.length && paths[m] === entries[e]) m++
-        }
-        matched = m < paths.length && paths[m] === t
-      }
       // a match can find out that the target is not a directory
       if (t.canReaddir()) {
-        this.#push(t, subs[i] as Pattern[], proc.child(), matched)
+        this.#push(
+          t,
+          subs[i] as Pattern[],
+          processor.child(),
+          track && (matched[i] as boolean),
+        )
       }
     }
   }
@@ -461,7 +527,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       const t = targets[i] as Path
       if (this.#shouldRead(t)) {
         this.#entries(
-          t.readdirSync(),
+          t.readdirLazySync(),
           patterns[i] as Pattern[],
           processor,
           true,
@@ -538,7 +604,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#pump()
   }
 
-  #onReaddir(entries: Path[], patterns: Pattern[], processor: Processor) {
+  #onReaddir(
+    entries: DirEntries,
+    patterns: Pattern[],
+    processor: Processor,
+  ) {
     this.#pending--
     if (this.#ended) return
     try {
@@ -574,8 +644,8 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
           if (!this.#shouldRead(t)) continue
           const subs = patterns[i] as Pattern[]
           this.#pending++
-          t.readdirCB(
-            (_, entries) => this.#onReaddir(entries, subs, processor),
+          t.readdirLazyCB(
+            entries => this.#onReaddir(entries, subs, processor),
             true,
           )
         }
