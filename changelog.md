@@ -34,6 +34,8 @@
   symbolic links by their own rule.
 - `Pattern` objects have no state that a walk changes.
   `Pattern#markFollowGlobstar()` is removed.
+- Fix: an `ignore` pattern of `.` or `./` ignores the cwd. It
+  threw a `TypeError`.
 - A custom `ignore` object that throws makes `glob()` reject, in
   place of an uncaught exception.
 - `GlobUtil` and `GlobStream` are removed. `GlobWalker` does all

@@ -114,7 +114,13 @@ export class Ignore implements IgnoreLike {
       }
       // strip off leading ./ portions
       // https://github.com/isaacs/node-glob/issues/570
-      while (parsed[0] === '.' && globParts[0] === '.') {
+      // A pattern of only `.` or `./` is the cwd, so that one stays.
+      while (
+        parsed[0] === '.' &&
+        globParts[0] === '.' &&
+        parsed.length > 1 &&
+        parsed[1] !== ''
+      ) {
         parsed.shift()
         globParts.shift()
       }

@@ -374,6 +374,19 @@ for (const c of cases) {
   })
 }
 
+test('an ignore pattern of only the cwd', async () => {
+  const cwd = 'a/b'
+  for (const ignore of ['.', './', '././', './.']) {
+    const opt = { cwd, ignore }
+    assert.deepEqual(glob.globSync(['.', '*'], opt), ['c'], ignore)
+    assert.deepEqual(await glob(['../b', '**'], opt), j(['c', 'c/d']))
+  }
+  // a pattern with more after the `./` does not ignore the cwd
+  assert.deepEqual(glob.globSync(['.', '*'], { cwd, ignore: './c' }), [
+    '.',
+  ])
+})
+
 // these must run at the same time
 test('race condition', async () => {
   const fixtures = process.cwd()
