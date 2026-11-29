@@ -2,7 +2,7 @@ import { isAbsolute } from 'path'
 import { assert, describe, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import { Glob } from '../dist/esm/index.js'
+import { Glob, globSync } from '../dist/esm/index.js'
 import { bashResults } from './bash-results.js'
 
 const pattern = 'a/b/**'
@@ -44,3 +44,12 @@ for (const mark of marks) {
     })
   })
 }
+
+test('posix relative paths at the cwd, above it, and below it', () => {
+  assert.deepEqual(
+    globSync(['.', '..', 'a/b', '../fixtures/a/b/c'], {
+      posix: true,
+    }).sort(),
+    ['.', '..', 'a/b', 'a/b/c'],
+  )
+})

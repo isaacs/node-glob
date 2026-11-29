@@ -131,5 +131,13 @@ test(
     // the realpaths are in the cache, so the matches all finish together
     const warm = (await new Glob('a/symlink/**', g).walk()).sort(alphasort)
     assert.deepEqual(warm, cold)
+    // an ignored link is not a match, and the walk does not get its realpath
+    const ignore = 'a/symlink/a/b/c'
+    const opt = { realpath: true, ignore }
+    const sync = glob.globSync('a/symlink/**', opt).sort(alphasort)
+    assert.deepEqual(
+      sync,
+      (await glob('a/symlink/**', opt)).sort(alphasort),
+    )
   },
 )

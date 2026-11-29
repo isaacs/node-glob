@@ -113,6 +113,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   maxDepth: number
   includeChildMatches: boolean
 
+  // the directory of the last relative match, and the string to put
+  // before the name of an entry in it, if that gives its relative path
+  #relParent?: Path
+  #relPrefix?: string
+
   // an iterator gives matches[#taken] next
   #taken = 0
   // The walk steps that have not started. Step i is #targets[i],
@@ -251,13 +256,37 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       const abs = this.opts.posix ? e.fullpathPosix() : e.fullpath()
       matches.push(abs + mark)
     } else {
-      const rel = this.opts.posix ? e.relativePosix() : e.relative()
+      const rel = this.#relative(e)
       const pre =
         this.opts.dotRelative && !rel.startsWith(`..${this.#sep}`) ?
           `.${this.#sep}`
         : ''
       matches.push(!rel ? `.${mark}` : pre + rel + mark)
     }
+  }
+
+  // The same string as e.relative(), or e.relativePosix() with the
+  // posix option. Matches come in groups from the same directory, so
+  // this keeps the relative path of the last directory.
+  #relative(e: Path): string {
+    const posix = this.opts.posix
+    const p = e.parent
+    if (p && p !== this.#relParent) {
+      const pv = posix ? p.relativePosix() : p.relative()
+      this.#relParent = p
+      // path-scurry sets the relative path of the cwd and of each
+      // directory above it, so those are not made from their parent.
+      // Their parent is a root, or has a relative path of `..` parts.
+      this.#relPrefix =
+        !p.parent || pv.endsWith('..') ? undefined
+        : pv ? pv + (posix ? '/' : e.sep)
+        : ''
+    }
+    return (
+      p && this.#relPrefix !== undefined ? this.#relPrefix + e.name
+      : posix ? e.relativePosix()
+      : e.relative()
+    )
   }
 
   async match(e: Path, absolute: boolean, ifDir: boolean): Promise<void> {
@@ -282,7 +311,6 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   #matchAll(processor: Processor, sync: boolean) {
     const { realpath, stat, follow, nodir } = this.opts
     for (const [m, n] of processor.matches.store) {
-      if (this.#ignored(m)) continue
       const absolute = !!(n & ABSOLUTE)
       const ifDir = !!(n & IF_DIR)
       if (
@@ -294,9 +322,12 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
           (follow && nodir && m.isSymbolicLink())
         )
       ) {
-        // matchSync makes no file system call for this match
+        // matchSync makes no async file system call. It tests that the
+        // path it adds is not ignored, which is m without realpath.
+        if (realpath && this.#ignored(m)) continue
         this.matchSync(m, absolute, ifDir)
       } else {
+        if (this.#ignored(m)) continue
         this.#pending++
         this.match(m, absolute, ifDir).then(this.#onMatch, this.#fail)
       }
