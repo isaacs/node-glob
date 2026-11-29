@@ -19,6 +19,9 @@
   fails with the abort reason.
 - `glob()` no longer waits for a Promise for each match that
   needs no file system call, so it is faster.
+- A walk adds no `abort` listener to the `signal`, so a signal
+  that many walks share does not keep the walks and their results
+  in memory.
 - A custom `ignore` object that throws makes `glob()` reject, in
   place of an uncaught exception.
 - `GlobUtil` and `GlobStream` are removed. `GlobWalker` does all
