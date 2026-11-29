@@ -1,5 +1,12 @@
 # changeglob
 
+## 15
+
+- Use path-scurry 4, which has no `minipass` or `lru-cache`
+  dependency. `Path` objects from `withFileTypes` follow the
+  path-scurry 4 changes.
+- Require node `20` or `>=22`.
+
 ## 14
 
 - Use minimatch 11. Each portion of a pattern with magic is now
