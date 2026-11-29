@@ -52,3 +52,18 @@ test('ignore symlink and abcdef directories', async () => {
     [],
   )
 })
+
+test('ignore a match while its async stat is in progress', async () => {
+  // The async walk tests each match before the stat, after it, and
+  // then one more time when it adds the match. Ignore the last one.
+  const tests = new Map<Path, number>()
+  const ignore: IgnoreLike = {
+    ignored: (p: Path) => {
+      const n = (tests.get(p) ?? 0) + 1
+      tests.set(p, n)
+      return n === 3
+    },
+  }
+  assert.deepEqual(await glob('a/*', { cwd, ignore, stat: true }), [])
+  assert(tests.size > 1, 'tested the matches')
+})

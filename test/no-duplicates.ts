@@ -1,0 +1,50 @@
+import { resolve } from 'path'
+import { assert, test } from 'ubqtest'
+import './00-setup.js'
+import { fileURLToPath } from 'url'
+import { glob, globSync } from '../dist/esm/index.js'
+
+// The walk does not keep the paths that it has seen when the patterns
+// can not match the same path two times, so test that many kinds of
+// patterns give each path one time, in a tree that has a symlink cycle.
+const __dirname = fileURLToPath(new URL('.', import.meta.url))
+const cwd = resolve(__dirname, 'fixtures')
+
+const parts = ['**', '*', 'a', 'b', '[abc]', 'symlink']
+const patterns: string[] = []
+for (const a of parts) {
+  patterns.push(a)
+  for (const b of parts) {
+    patterns.push(`${a}/${b}`)
+    for (const c of parts) {
+      patterns.push(`${a}/${b}/${c}`, `a/${a}/${b}/${c}`)
+    }
+  }
+}
+
+const optionSets = [{}, { follow: true }, { dot: true, nodir: true }]
+
+const dupes = (results: string[]) =>
+  results.filter((r, i) => results.indexOf(r) !== i)
+
+for (const options of optionSets) {
+  test(`no duplicate results ${JSON.stringify(options)}`, async () => {
+    const opt = { cwd, ...options }
+    for (const [i, p] of patterns.entries()) {
+      const sync = globSync(p, opt)
+      assert.deepEqual(dupes(sync), [], `sync ${p}`)
+      const async = await glob(p, opt)
+      assert.deepEqual(dupes(async), [], `async ${p}`)
+      assert.deepEqual(async.sort(), sync.sort(), `same results ${p}`)
+      // more than one pattern, with the same prefix and with others
+      const next = patterns[(i * 7 + 1) % patterns.length] as string
+      for (const set of [
+        [p, next],
+        [`a/${p}`, `a/${next}`],
+        [`a/${p}`, `a/b/${next}`],
+      ]) {
+        assert.deepEqual(dupes(globSync(set, opt)), [], set.join(' '))
+      }
+    }
+  })
+}

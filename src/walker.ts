@@ -82,6 +82,35 @@ const makeIgnore = (
   : Array.isArray(ignore) ? new Ignore(ignore, opts, cwd)
   : (ignore as IgnoreLike)
 
+// True if a walk of the patterns does not have to keep the paths that
+// it has seen, because it adds each Path no more than one time.
+//
+// In such a walk, each step only reads the directory that it starts
+// at, so each directory is read one time. That is true when each
+// portion is `**` or has magic. A string portion can start a step at a
+// directory that another step also reads. But the patterns can all
+// start with the same string portions, because then the first step
+// takes all of them to the same directory.
+//
+// All matches are then entries of a directory that was read, except
+// that a pattern that ends in `**` also matches the directory that a
+// step starts at. The walk does not add that match if the directory
+// was a match when its parent was read.
+const matchEachPathOnce = (patterns: Pattern[]): boolean => {
+  let prefix: string | undefined
+  for (const pattern of patterns) {
+    let p: Pattern | null = pattern
+    let pre = ''
+    for (; p?.isString(); p = p.rest()) pre += `${p.globString()}\n`
+    if (!p || (prefix !== undefined && pre !== prefix)) return false
+    prefix = pre
+    for (; p; p = p.rest()) {
+      if (p.isString()) return false
+    }
+  }
+  return true
+}
+
 type Waiting<T> = {
   resolve: (r: IteratorResult<T, undefined>) => void
   reject: (er: unknown) => void
@@ -103,10 +132,16 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   path: Path
   patterns: Pattern[]
   opts: O
+  /**
+   * The paths that are in the results, if the patterns can match the
+   * same path more than one time. It stays empty if they can not.
+   */
   seen: Set<Path> = new Set<Path>()
-  // each Path is only added once (see seen), so the results
-  // do not need to be deduped
+  // each Path is only added once, so the results do not need to be
+  // deduped
   matches: Result<O>[] = []
+  // false if the patterns can not match the same path two times
+  #dedupe: boolean
   #ignore?: IgnoreLike
   #sep: '\\' | '/'
   signal?: AbortSignal
@@ -121,10 +156,13 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // an iterator gives matches[#taken] next
   #taken = 0
   // The walk steps that have not started. Step i is #targets[i],
-  // #patterns[i], and #processors[i].
+  // #patterns[i], and #processors[i]. #matched[i] is true if the walk
+  // does not dedupe, and the target was a match when its parent was
+  // read.
   #targets: Path[] = []
   #patterns: Pattern[][] = []
   #processors: Processor[] = []
+  #matched: boolean[] = []
   // the async walk does not start a step while it holds this many
   // matches that the iterator has not given yet
   #limit = Infinity
@@ -157,6 +195,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     // GlobOptions type
     this.maxDepth = opts.maxDepth || Infinity
     this.signal = opts.signal
+    this.#dedupe = !!opts.realpath || !matchEachPathOnce(patterns)
   }
 
   #ignored(path: Path): boolean {
@@ -204,7 +243,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
             !this.opts.follow ||
             !e.isSymbolicLink() ||
             !e.realpathCached()?.isDirectory()) &&
-          !this.#ignored(e)
+          !this.#ignore?.ignored?.(e)
       ) ?
         e
       : undefined
@@ -233,12 +272,18 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   }
 
   matchFinish(e: Path, absolute: boolean) {
-    if (this.#ignored(e)) return
-    this.#matchEmitChecked(e, absolute)
+    if (this.#ignore?.ignored?.(e)) return
+    this.#matchEmit(e, absolute)
   }
 
-  // emit a match that is known to not be seen or ignored yet
-  #matchEmitChecked(e: Path, absolute: boolean) {
+  // add a match that is known to not be ignored, if it is not seen yet
+  #matchEmit(e: Path, absolute: boolean) {
+    if (this.#dedupe) {
+      const { seen } = this
+      const size = seen.size
+      seen.add(e)
+      if (seen.size === size) return
+    }
     // we know we have an ignore if this is false, but TS doesn't
     if (!this.includeChildMatches && this.#ignore?.add) {
       const ign = `${e.relativePosix()}/**`
@@ -246,7 +291,6 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     const abs =
       this.opts.absolute === undefined ? absolute : this.opts.absolute
-    this.seen.add(e)
     const mark = this.opts.mark && e.isDirectory() ? this.#sep : ''
     // ok, we have what we need!
     const matches = this.matches as (string | Path)[]
@@ -295,24 +339,29 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   }
 
   matchSync(e: Path, absolute: boolean, ifDir: boolean): void {
-    // matchCheckSync just checked that it is not seen or ignored, and
-    // nothing can have changed since
     const p = this.matchCheckSync(e, ifDir)
-    if (p) this.#matchEmitChecked(p, absolute)
+    if (p) this.#matchEmit(p, absolute)
   }
 
-  #push(target: Path, patterns: Pattern[], processor: Processor) {
+  #push(
+    target: Path,
+    patterns: Pattern[],
+    processor: Processor,
+    matched: boolean,
+  ) {
     this.#targets.push(target)
     this.#patterns.push(patterns)
     this.#processors.push(processor)
+    this.#matched.push(matched)
   }
 
-  // add the matches that the processor found
-  #matchAll(processor: Processor, sync: boolean) {
+  // add the matches that the processor found, other than `skip`
+  #matchAll(processor: Processor, sync: boolean, skip?: Path) {
     const { realpath, stat, follow, nodir } = this.opts
     const { paths, flags } = processor.matches
     for (let i = 0; i < paths.length; i++) {
       const m = paths[i] as Path
+      if (m === skip) continue
       const n = flags[i] as number
       const absolute = !!(n & ABSOLUTE)
       const ifDir = !!(n & IF_DIR)
@@ -347,11 +396,24 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     const proc = processor.filterEntries(patterns, entries)
     this.#matchAll(proc, sync)
     const { targets, patterns: subs } = proc.subwalks
+    const { paths } = proc.matches
+    // Without dedupe, the targets and the matches are both in the same
+    // order as the entries, so one pass finds the targets that match.
+    const track = !this.#dedupe
+    let e = 0
+    let m = 0
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i] as Path
+      let matched = false
+      if (track) {
+        for (; e < entries.length && entries[e] !== t; e++) {
+          if (m < paths.length && paths[m] === entries[e]) m++
+        }
+        matched = m < paths.length && paths[m] === t
+      }
       // a match can find out that the target is not a directory
       if (t.canReaddir()) {
-        this.#push(t, subs[i] as Pattern[], proc.child())
+        this.#push(t, subs[i] as Pattern[], proc.child(), matched)
       }
     }
   }
@@ -364,9 +426,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (!target) return undefined
     const patterns = this.#patterns.pop() as Pattern[]
     const processor = this.#processors.pop() as Processor
+    const matched = this.#matched.pop()
     if (!this.#childrenIgnored(target)) {
       processor.processPatterns(target, patterns)
-      this.#matchAll(processor, sync)
+      this.#matchAll(processor, sync, matched ? target : undefined)
     }
     return processor
   }
@@ -384,6 +447,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       this.path,
       this.patterns,
       new Processor(this.opts, new HasWalkedCache(this.patterns)),
+      false,
     )
   }
 
@@ -449,6 +513,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#targets = []
     this.#patterns = []
     this.#processors = []
+    this.#matched = []
     this.#onEnd?.()
     for (const w of this.#waiting.splice(0)) {
       if (this.#failure) {

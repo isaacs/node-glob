@@ -29,6 +29,9 @@
   and `keys()`, and `Processor#subwalkTargets()` are removed.
   `Processor#filterEntries()` takes the patterns in place of the
   parent Path.
+- `GlobWalker#seen` stays empty when the walk can not add the same
+  path two times, such as for `**`, `**/*.js`, or
+  `src/**/*.{js,ts}`.
 - The `HasWalkedCache` constructor takes the patterns of the walk,
   or the cache of the step before, and the `Processor` constructor
   requires a `HasWalkedCache`. It only stores the patterns that
