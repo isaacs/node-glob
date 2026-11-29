@@ -51,52 +51,114 @@ export class HasWalkedCache {
  * A record of which paths have been matched in a given walk step,
  * and whether they only are considered a match if they are a directory,
  * and whether their absolute or relative path should be returned.
- * The store maps each path to {@link MatchRecord.ABSOLUTE} and
- * {@link MatchRecord.IF_DIR} flags.
+ * `flags[i]` has the {@link MatchRecord.ABSOLUTE} and
+ * {@link MatchRecord.IF_DIR} flags of `paths[i]`.
  */
 export class MatchRecord {
   static readonly ABSOLUTE = 2
   static readonly IF_DIR = 1
-  store: Map<Path, number> = new Map()
+  paths: Path[] = []
+  flags: number[] = []
+  // the position of each path, made when add() needs it
+  #index?: Map<Path, number>
+
+  /**
+   * Add a match that can be anywhere in the record already.
+   */
   add(target: Path, absolute: boolean, ifDir: boolean) {
+    const { paths } = this
+    let i = paths.length - 1
+    if (i >= 0 && paths[i] !== target) {
+      this.#index ??= new Map(paths.map((p, i) => [p, i]))
+      i = this.#index.get(target) ?? -1
+    }
+    if (i === -1) this.#index?.set(target, paths.length)
+    this.#set(i, target, absolute, ifDir)
+  }
+
+  /**
+   * Add a match that is not in the record, unless it is the last one
+   * added. This is faster than {@link MatchRecord.add}. Do not use both
+   * methods on the same record.
+   */
+  addEntry(target: Path, absolute: boolean, ifDir: boolean) {
+    const i = this.paths.length - 1
+    this.#set(
+      i >= 0 && this.paths[i] === target ? i : -1,
+      target,
+      absolute,
+      ifDir,
+    )
+  }
+
+  #set(i: number, target: Path, absolute: boolean, ifDir: boolean) {
     const n =
       (absolute ? MatchRecord.ABSOLUTE : 0) |
       (ifDir ? MatchRecord.IF_DIR : 0)
-    const current = this.store.get(target)
-    this.store.set(target, current === undefined ? n : n & current)
+    if (i === -1) {
+      this.paths.push(target)
+      this.flags.push(n)
+    } else {
+      this.flags[i] = n & (this.flags[i] as number)
+    }
   }
 }
 
 /**
  * A collection of patterns that must be processed in a subsequent step
- * for a given path.
+ * for a given path. `patterns[i]` has the patterns for `targets[i]`.
  */
 export class SubWalks {
-  store: Map<Path, Pattern[]> = new Map()
+  targets: Path[] = []
+  patterns: Pattern[][] = []
+  // the position of each target, made when add() needs it
+  #index?: Map<Path, number>
+
+  /**
+   * Add a pattern for a target that can be anywhere in the collection
+   * already.
+   */
   add(target: Path, pattern: Pattern) {
+    const { targets } = this
+    let i = targets.length - 1
+    if (i >= 0 && targets[i] !== target) {
+      this.#index ??= new Map(targets.map((t, i) => [t, i]))
+      i = this.#index.get(target) ?? -1
+    }
+    this.#set(i, target, pattern)
+  }
+
+  /**
+   * Add a pattern for a target that {@link SubWalks.add} did not add,
+   * and that is not in the collection unless it is the last one added
+   * with this method. This is faster than {@link SubWalks.add}.
+   */
+  addEntry(target: Path, pattern: Pattern) {
+    if (this.#index) return this.add(target, pattern)
+    const i = this.targets.length - 1
+    this.#set(
+      i >= 0 && this.targets[i] === target ? i : -1,
+      target,
+      pattern,
+    )
+  }
+
+  #set(i: number, target: Path, pattern: Pattern) {
     if (!target.canReaddir()) {
       return
     }
-    const subs = this.store.get(target)
-    if (subs) {
-      if (!subs.find(p => p.globString() === pattern.globString())) {
-        subs.push(pattern)
+    if (i >= 0) {
+      const subs = this.patterns[i] as Pattern[]
+      const g = pattern.globString()
+      for (const p of subs) {
+        if (p === pattern || p.globString() === g) return
       }
-    } else this.store.set(target, [pattern])
-  }
-  get(target: Path): Pattern[] {
-    const subs = this.store.get(target)
-    // ubq: not measured: only paths in the store are walked
-    if (!subs) {
-      throw new Error('attempting to walk unknown path')
+      subs.push(pattern)
+    } else {
+      this.#index?.set(target, this.targets.length)
+      this.targets.push(target)
+      this.patterns.push([pattern])
     }
-    return subs
-  }
-  entries(): [Path, Pattern[]][] {
-    return this.keys().map(k => [k, this.store.get(k) as Pattern[]])
-  }
-  keys(): Path[] {
-    return [...this.store.keys()].filter(t => t.canReaddir())
   }
 }
 
@@ -125,12 +187,8 @@ export class Processor {
 
   processPatterns(target: Path, patterns: Pattern[]) {
     this.patterns = patterns
-    const processingSet: [Path, Pattern][] = patterns.map(p => [target, p])
-
-    // map of paths to the magic-starting subwalks they need to walk
-    // first item in patterns is the filter
-
-    for (let [t, pattern] of processingSet) {
+    for (let pattern of patterns) {
+      let t = target
       this.hasWalkedCache.storeWalked(t, pattern)
 
       const root = pattern.root()
@@ -221,20 +279,15 @@ export class Processor {
     return this
   }
 
-  subwalkTargets(): Path[] {
-    return this.subwalks.keys()
-  }
-
   child() {
     return new Processor(this.opts, this.hasWalkedCache)
   }
 
-  // return a new Processor containing the subwalks for each
+  // Return a new Processor containing the subwalks for each
   // child entry, and a set of matches, and
-  // a hasWalkedCache that's a copy of this one
-  // then we're going to call
-  filterEntries(parent: Path, entries: Path[]): Processor {
-    const patterns = this.subwalks.get(parent)
+  // a hasWalkedCache that's a copy of this one.
+  // The patterns are the subwalk patterns of the entries' parent.
+  filterEntries(patterns: Pattern[], entries: Path[]): Processor {
     // put matches and entry walks into the results processor
     const results = this.child()
     for (const e of entries) {
@@ -262,7 +315,7 @@ export class Processor {
   ) {
     if (this.dot || !e.name.startsWith('.')) {
       if (!pattern.hasMore()) {
-        this.matches.add(e, absolute, false)
+        this.matches.addEntry(e, absolute, false)
       }
       if (e.canReaddir()) {
         // if we're in follow mode or it's not a symlink, just keep
@@ -271,12 +324,12 @@ export class Processor {
         // follow at most ONE symlink along the way, so we mark it, which
         // also checks to ensure that it wasn't already marked.
         if (this.follow || !e.isSymbolicLink()) {
-          this.subwalks.add(e, pattern)
+          this.subwalks.addEntry(e, pattern)
         } else if (e.isSymbolicLink()) {
           if (rest && pattern.checkFollowGlobstar()) {
-            this.subwalks.add(e, rest)
+            this.subwalks.addEntry(e, rest)
           } else if (pattern.markFollowGlobstar()) {
-            this.subwalks.add(e, pattern)
+            this.subwalks.addEntry(e, pattern)
           }
         }
       }
@@ -312,9 +365,9 @@ export class Processor {
     // an entry name is one path portion, with no `/`
     if (!p.testUnchecked(e.name)) return
     if (!rest) {
-      this.matches.add(e, absolute, false)
+      this.matches.addEntry(e, absolute, false)
     } else {
-      this.subwalks.add(e, rest)
+      this.subwalks.addEntry(e, rest)
     }
   }
 
@@ -322,9 +375,9 @@ export class Processor {
     // should never happen?
     if (!e.isNamed(p)) return
     if (!rest) {
-      this.matches.add(e, absolute, false)
+      this.matches.addEntry(e, absolute, false)
     } else {
-      this.subwalks.add(e, rest)
+      this.subwalks.addEntry(e, rest)
     }
   }
 }

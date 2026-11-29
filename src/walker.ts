@@ -310,7 +310,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // add the matches that the processor found
   #matchAll(processor: Processor, sync: boolean) {
     const { realpath, stat, follow, nodir } = this.opts
-    for (const [m, n] of processor.matches.store) {
+    const { paths, flags } = processor.matches
+    for (let i = 0; i < paths.length; i++) {
+      const m = paths[i] as Path
+      const n = flags[i] as number
       const absolute = !!(n & ABSOLUTE)
       const ifDir = !!(n & IF_DIR)
       if (
@@ -336,15 +339,20 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
 
   // filter the entries of a directory, and add the steps to walk them
   #entries(
-    target: Path,
     entries: Path[],
+    patterns: Pattern[],
     processor: Processor,
     sync: boolean,
   ) {
-    const proc = processor.filterEntries(target, entries)
+    const proc = processor.filterEntries(patterns, entries)
     this.#matchAll(proc, sync)
-    for (const [t, patterns] of proc.subwalks.entries()) {
-      this.#push(t, patterns, proc.child())
+    const { targets, patterns: subs } = proc.subwalks
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i] as Path
+      // a match can find out that the target is not a directory
+      if (t.canReaddir()) {
+        this.#push(t, subs[i] as Pattern[], proc.child())
+      }
     }
   }
 
@@ -365,7 +373,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
 
   // true if the walk must read the directory
   #shouldRead(t: Path): boolean {
-    return this.maxDepth === Infinity || t.depth() < this.maxDepth
+    return (
+      t.canReaddir() &&
+      (this.maxDepth === Infinity || t.depth() < this.maxDepth)
+    )
   }
 
   #start() {
@@ -377,9 +388,16 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (this.signal?.aborted) throw this.signal.reason
     const processor = this.#step(true)
     if (!processor) return false
-    for (const t of processor.subwalkTargets()) {
+    const { targets, patterns } = processor.subwalks
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i] as Path
       if (this.#shouldRead(t)) {
-        this.#entries(t, t.readdirSync(), processor, true)
+        this.#entries(
+          t.readdirSync(),
+          patterns[i] as Pattern[],
+          processor,
+          true,
+        )
       }
     }
     return true
@@ -451,11 +469,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#pump()
   }
 
-  #onReaddir(target: Path, entries: Path[], processor: Processor) {
+  #onReaddir(entries: Path[], patterns: Pattern[], processor: Processor) {
     this.#pending--
     if (this.#ended) return
     try {
-      this.#entries(target, entries, processor, false)
+      this.#entries(entries, patterns, processor, false)
     } catch (er) {
       return this.#fail(er)
     }
@@ -481,11 +499,14 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
         if (this.matches.length - this.#taken >= this.#limit) break
         const processor = this.#step(false)
         if (!processor) break
-        for (const t of processor.subwalkTargets()) {
+        const { targets, patterns } = processor.subwalks
+        for (let i = 0; i < targets.length; i++) {
+          const t = targets[i] as Path
           if (!this.#shouldRead(t)) continue
+          const subs = patterns[i] as Pattern[]
           this.#pending++
           t.readdirCB(
-            (_, entries) => this.#onReaddir(t, entries, processor),
+            (_, entries) => this.#onReaddir(entries, subs, processor),
             true,
           )
         }

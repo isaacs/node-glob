@@ -23,6 +23,12 @@
   place of an uncaught exception.
 - `GlobUtil` and `GlobStream` are removed. `GlobWalker` does all
   of the walks.
+- `MatchRecord` has `paths` and `flags` arrays in place of the
+  `store` Map, and `SubWalks` has `targets` and `patterns` arrays.
+  Both have an `addEntry()` method. `SubWalks#get()`, `entries()`,
+  and `keys()`, and `Processor#subwalkTargets()` are removed.
+  `Processor#filterEntries()` takes the patterns in place of the
+  parent Path.
 
 ## 14
 
