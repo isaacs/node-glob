@@ -1,6 +1,5 @@
 import type { Form, MinimatchOptions } from 'minimatch'
 import { Minimatch } from 'minimatch'
-import type { Minipass } from 'minipass'
 import { fileURLToPath } from 'node:url'
 import type { FSOption, Path } from 'path-scurry'
 import {
@@ -11,7 +10,7 @@ import {
 } from 'path-scurry'
 import type { IgnoreLike } from './ignore.js'
 import { Pattern } from './pattern.js'
-import { GlobStream, GlobWalker } from './walker.js'
+import { GlobWalker } from './walker.js'
 
 export type MatchSet = Minimatch['set']
 export type GlobParts = Exclude<Minimatch['globParts'], undefined>
@@ -596,11 +595,12 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
   }
 
   /**
-   * Stream results asynchronously.
+   * Default sync iteration function. Returns an iterator over the
+   * results. The walk starts on the first call to `next()`.
    */
-  stream(): Minipass<Result<Opts>, Result<Opts>>
-  stream(): Minipass<string | Path, string | Path> {
-    return new GlobStream(this.patterns, this.scurry.cwd, {
+  iterateSync(): IterableIterator<Result<Opts>>
+  iterateSync(): IterableIterator<string | Path> {
+    return new GlobWalker(this.patterns, this.scurry.cwd, {
       ...this.opts,
       maxDepth:
         this.maxDepth !== Infinity ?
@@ -609,43 +609,28 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
       platform: this.platform,
       nocase: this.nocase,
       includeChildMatches: this.includeChildMatches,
-    }).stream()
-  }
-
-  /**
-   * Stream results synchronously.
-   */
-  streamSync(): Minipass<Result<Opts>, Result<Opts>>
-  streamSync(): Minipass<string | Path, string | Path> {
-    return new GlobStream(this.patterns, this.scurry.cwd, {
-      ...this.opts,
-      maxDepth:
-        this.maxDepth !== Infinity ?
-          this.maxDepth + this.scurry.cwd.depth()
-        : Infinity,
-      platform: this.platform,
-      nocase: this.nocase,
-      includeChildMatches: this.includeChildMatches,
-    }).streamSync()
-  }
-
-  /**
-   * Default sync iteration function. Returns a Generator that
-   * iterates over the results.
-   */
-  iterateSync(): Generator<Result<Opts>, void, void> {
-    return this.streamSync()[Symbol.iterator]()
+    }).iterateSync()
   }
   [Symbol.iterator]() {
     return this.iterateSync()
   }
 
   /**
-   * Default async iteration function. Returns an AsyncGenerator that
-   * iterates over the results.
+   * Default async iteration function. Returns an async iterator over
+   * the results. The walk starts on the first call to `next()`.
    */
-  iterate(): AsyncGenerator<Result<Opts>, void, void> {
-    return this.stream()[Symbol.asyncIterator]()
+  iterate(): AsyncIterableIterator<Result<Opts>>
+  iterate(): AsyncIterableIterator<string | Path> {
+    return new GlobWalker(this.patterns, this.scurry.cwd, {
+      ...this.opts,
+      maxDepth:
+        this.maxDepth !== Infinity ?
+          this.maxDepth + this.scurry.cwd.depth()
+        : Infinity,
+      platform: this.platform,
+      nocase: this.nocase,
+      includeChildMatches: this.includeChildMatches,
+    }).iterate()
   }
   [Symbol.asyncIterator]() {
     return this.iterate()

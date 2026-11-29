@@ -33,6 +33,7 @@ const cases: [string, GlobOptions, string[]][] = [
     j(['a/abcdef/g/h', 'a/abcfed/g/h', 'a/b/c/d', 'a/bc/e/f', 'a/cb/e/f']),
   ],
   ['a/*b*/**/', {}, []],
+  ['a/*b*/**/', { stat: true }, []],
   ['*/*', { cwd: 'a' }, []],
   ['*/*', { cwd: root }, []],
 ]

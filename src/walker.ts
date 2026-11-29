@@ -1,12 +1,12 @@
 /**
- * Single-use utility classes to provide functionality to the {@link Glob}
+ * Single-use utility class to provide functionality to the {@link Glob}
  * methods.
  *
  * @module
  */
-import { Minipass } from 'minipass'
 import type { Form } from 'minimatch'
 import type { Path } from 'path-scurry'
+import { ITERATE_BUFFER } from 'path-scurry'
 import type { IgnoreLike } from './ignore.js'
 import { Ignore } from './ignore.js'
 
@@ -73,11 +73,6 @@ export type Matches<O extends GlobWalkerOpts> =
   : O extends GWOFileTypesUnset ? string[]
   : (Path | string)[]
 
-export type MatchStream<O extends GlobWalkerOpts> = Minipass<
-  Result<O>,
-  Result<O>
->
-
 const makeIgnore = (
   ignore: string | string[] | IgnoreLike | ReadonlyArray<string>,
   opts: GlobWalkerOpts,
@@ -87,24 +82,56 @@ const makeIgnore = (
   : Array.isArray(ignore) ? new Ignore(ignore, opts, cwd)
   : (ignore as IgnoreLike)
 
+type Waiting<T> = {
+  resolve: (r: IteratorResult<T, undefined>) => void
+  reject: (er: unknown) => void
+}
+
+const DONE: IteratorReturnResult<undefined> = {
+  value: undefined,
+  done: true,
+}
+
 /**
- * basic walking utilities that all the glob walker types use
+ * Walks the file system for the matches of a set of patterns.
+ *
+ * Use each object for one call to one of {@link GlobWalker.walk},
+ * {@link GlobWalker.walkSync}, {@link GlobWalker.iterate}, or
+ * {@link GlobWalker.iterateSync}.
  */
-export abstract class GlobUtil<O extends GlobWalkerOpts = GlobWalkerOpts> {
+export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   path: Path
   patterns: Pattern[]
   opts: O
   seen: Set<Path> = new Set<Path>()
-  paused: boolean = false
-  aborted: boolean = false
-  #onResume: (() => unknown)[] = []
+  // each Path is only added once (see seen), so the results
+  // do not need to be deduped
+  matches: Result<O>[] = []
   #ignore?: IgnoreLike
   #sep: '\\' | '/'
   signal?: AbortSignal
   maxDepth: number
   includeChildMatches: boolean
 
-  constructor(patterns: Pattern[], path: Path, opts: O)
+  // an iterator gives matches[#taken] next
+  #taken = 0
+  // The walk steps that have not started. Step i is #targets[i],
+  // #patterns[i], and #processors[i].
+  #targets: Path[] = []
+  #patterns: Pattern[][] = []
+  #processors: Processor[] = []
+  // the async walk does not start a step while it holds this many
+  // matches that the iterator has not given yet
+  #limit = Infinity
+  // count of async readdir and match calls in flight
+  #pending = 0
+  #pumping = false
+  #ended = false
+  #failure?: { er: unknown }
+  #onEnd?: () => void
+  // next() calls that wait for a match
+  #waiting: Waiting<Result<O>>[] = []
+
   constructor(patterns: Pattern[], path: Path, opts: O) {
     this.patterns = patterns
     this.path = path
@@ -124,12 +151,7 @@ export abstract class GlobUtil<O extends GlobWalkerOpts = GlobWalkerOpts> {
     // ignore, always set with maxDepth, but it's optional on the
     // GlobOptions type
     this.maxDepth = opts.maxDepth || Infinity
-    if (opts.signal) {
-      this.signal = opts.signal
-      this.signal.addEventListener('abort', () => {
-        this.#onResume.length = 0
-      })
-    }
+    this.signal = opts.signal
   }
 
   #ignored(path: Path): boolean {
@@ -137,28 +159,6 @@ export abstract class GlobUtil<O extends GlobWalkerOpts = GlobWalkerOpts> {
   }
   #childrenIgnored(path: Path): boolean {
     return !!this.#ignore?.childrenIgnored?.(path)
-  }
-
-  // backpressure mechanism
-  pause() {
-    this.paused = true
-  }
-  resume() {
-    // ubq: not measured: an abort while paused is a race
-    if (this.signal?.aborted) return
-    this.paused = false
-    let fn: (() => unknown) | undefined = undefined
-    while (!this.paused && (fn = this.#onResume.shift())) {
-      fn()
-    }
-  }
-  onResume(fn: () => unknown) {
-    // ubq: not measured: callers only wait for a resume while paused
-    if (!this.paused) {
-      fn()
-    } else {
-      this.#onResume.push(fn)
-    }
   }
 
   // do the requisite realpath/stat checking, and return the path
@@ -227,9 +227,6 @@ export abstract class GlobUtil<O extends GlobWalkerOpts = GlobWalkerOpts> {
     return this.matchCheckTest(s, ifDir)
   }
 
-  abstract matchEmit(p: Result<O>): void
-  abstract matchEmit(p: string | Path): void
-
   matchFinish(e: Path, absolute: boolean) {
     if (this.#ignored(e)) return
     this.#matchEmitChecked(e, absolute)
@@ -247,18 +244,19 @@ export abstract class GlobUtil<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.seen.add(e)
     const mark = this.opts.mark && e.isDirectory() ? this.#sep : ''
     // ok, we have what we need!
+    const matches = this.matches as (string | Path)[]
     if (this.opts.withFileTypes) {
-      this.matchEmit(e)
+      matches.push(e)
     } else if (abs) {
       const abs = this.opts.posix ? e.fullpathPosix() : e.fullpath()
-      this.matchEmit(abs + mark)
+      matches.push(abs + mark)
     } else {
       const rel = this.opts.posix ? e.relativePosix() : e.relative()
       const pre =
         this.opts.dotRelative && !rel.startsWith(`..${this.#sep}`) ?
           `.${this.#sep}`
         : ''
-      this.matchEmit(!rel ? `.${mark}` : pre + rel + mark)
+      matches.push(!rel ? `.${mark}` : pre + rel + mark)
     }
   }
 
@@ -274,242 +272,306 @@ export abstract class GlobUtil<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (p) this.#matchEmitChecked(p, absolute)
   }
 
-  walkCB(target: Path, patterns: Pattern[], cb: () => unknown) {
-    if (this.signal?.aborted) return cb()
-    this.walkCB2(target, patterns, new Processor(this.opts), cb)
+  #push(target: Path, patterns: Pattern[], processor: Processor) {
+    this.#targets.push(target)
+    this.#patterns.push(patterns)
+    this.#processors.push(processor)
   }
 
-  walkCB2(
-    target: Path,
-    patterns: Pattern[],
-    processor: Processor,
-    cb: () => unknown,
-  ) {
-    if (this.#childrenIgnored(target)) return cb()
-    if (this.signal?.aborted) return cb()
-    if (this.paused) {
-      this.onResume(() => this.walkCB2(target, patterns, processor, cb))
-      return
-    }
-    processor.processPatterns(target, patterns)
-
-    // done processing.  all of the above is sync, can be abstracted out.
-    // subwalks is a map of paths to the entry filters they need
-    // matches is a map of paths to [absolute, ifDir] tuples.
-    let tasks = 1
-    const next = () => {
-      if (--tasks === 0) cb()
-    }
-
+  // add the matches that the processor found
+  #matchAll(processor: Processor, sync: boolean) {
+    const { realpath, stat, follow, nodir } = this.opts
     for (const [m, n] of processor.matches.store) {
       if (this.#ignored(m)) continue
-      tasks++
-      void this.match(m, !!(n & ABSOLUTE), !!(n & IF_DIR)).then(() =>
-        next(),
-      )
-    }
-
-    for (const t of processor.subwalkTargets()) {
-      if (this.maxDepth !== Infinity && t.depth() >= this.maxDepth) {
-        continue
-      }
-      tasks++
-      const childrenCached = t.readdirCached()
-      if (t.calledReaddir())
-        this.walkCB3(t, childrenCached, processor, next)
-      else {
-        t.readdirCB(
-          (_, entries) => this.walkCB3(t, entries, processor, next),
-          true,
+      const absolute = !!(n & ABSOLUTE)
+      const ifDir = !!(n & IF_DIR)
+      if (
+        sync ||
+        !(
+          realpath ||
+          stat ||
+          m.isUnknown() ||
+          (follow && nodir && m.isSymbolicLink())
         )
+      ) {
+        // matchSync makes no file system call for this match
+        this.matchSync(m, absolute, ifDir)
+      } else {
+        this.#pending++
+        this.match(m, absolute, ifDir).then(this.#onMatch, this.#fail)
       }
     }
-
-    next()
   }
 
-  walkCB3(
-    target: Path,
-    entries: Path[],
-    processorx: Processor,
-    cb: () => unknown,
-  ) {
-    const proc = processorx.filterEntries(target, entries)
-
-    let tasks = 1
-    const next = () => {
-      if (--tasks === 0) cb()
-    }
-
-    for (const [m, n] of proc.matches.store) {
-      if (this.#ignored(m)) continue
-      tasks++
-      void this.match(m, !!(n & ABSOLUTE), !!(n & IF_DIR)).then(() =>
-        next(),
-      )
-    }
-    for (const [target, patterns] of proc.subwalks.entries()) {
-      tasks++
-      this.walkCB2(target, patterns, proc.child(), next)
-    }
-
-    next()
-  }
-
-  walkCBSync(target: Path, patterns: Pattern[], cb: () => unknown) {
-    if (this.signal?.aborted) return cb()
-    this.walkCB2Sync(target, patterns, new Processor(this.opts), cb)
-  }
-
-  walkCB2Sync(
-    target: Path,
-    patterns: Pattern[],
-    processor: Processor,
-    cb: () => unknown,
-  ) {
-    if (this.#childrenIgnored(target)) return cb()
-    if (this.signal?.aborted) return cb()
-    if (this.paused) {
-      this.onResume(() =>
-        this.walkCB2Sync(target, patterns, processor, cb),
-      )
-      return
-    }
-    processor.processPatterns(target, patterns)
-
-    // done processing.  all of the above is sync, can be abstracted out.
-    // subwalks is a map of paths to the entry filters they need
-    // matches is a map of paths to [absolute, ifDir] tuples.
-    let tasks = 1
-    const next = () => {
-      if (--tasks === 0) cb()
-    }
-
-    for (const [m, n] of processor.matches.store) {
-      if (this.#ignored(m)) continue
-      this.matchSync(m, !!(n & ABSOLUTE), !!(n & IF_DIR))
-    }
-
-    for (const t of processor.subwalkTargets()) {
-      if (this.maxDepth !== Infinity && t.depth() >= this.maxDepth) {
-        continue
-      }
-      tasks++
-      const children = t.readdirSync()
-      this.walkCB3Sync(t, children, processor, next)
-    }
-
-    next()
-  }
-
-  walkCB3Sync(
+  // filter the entries of a directory, and add the steps to walk them
+  #entries(
     target: Path,
     entries: Path[],
     processor: Processor,
-    cb: () => unknown,
+    sync: boolean,
   ) {
     const proc = processor.filterEntries(target, entries)
-
-    let tasks = 1
-    const next = () => {
-      if (--tasks === 0) cb()
+    this.#matchAll(proc, sync)
+    for (const [t, patterns] of proc.subwalks.entries()) {
+      this.#push(t, patterns, proc.child())
     }
-
-    for (const [m, n] of proc.matches.store) {
-      if (this.#ignored(m)) continue
-      this.matchSync(m, !!(n & ABSOLUTE), !!(n & IF_DIR))
-    }
-    for (const [target, patterns] of proc.subwalks.entries()) {
-      tasks++
-      this.walkCB2Sync(target, patterns, proc.child(), next)
-    }
-
-    next()
-  }
-}
-
-export class GlobWalker<
-  O extends GlobWalkerOpts = GlobWalkerOpts,
-> extends GlobUtil<O> {
-  // each Path is only emitted once (see GlobUtil.seen), so the results
-  // do not need to be deduped
-  matches: Result<O>[] = []
-
-  constructor(patterns: Pattern[], path: Path, opts: O) {
-    super(patterns, path, opts)
   }
 
-  matchEmit(e: Result<O>): void {
-    this.matches.push(e)
+  // Run the next step up to the point where it must read directories.
+  // Return the processor for the entries of those directories, or
+  // undefined when there are no more steps.
+  #step(sync: boolean): Processor | undefined {
+    const target = this.#targets.pop()
+    if (!target) return undefined
+    const patterns = this.#patterns.pop() as Pattern[]
+    const processor = this.#processors.pop() as Processor
+    if (!this.#childrenIgnored(target)) {
+      processor.processPatterns(target, patterns)
+      this.#matchAll(processor, sync)
+    }
+    return processor
   }
 
-  async walk(): Promise<Result<O>[]> {
+  // true if the walk must read the directory
+  #shouldRead(t: Path): boolean {
+    return this.maxDepth === Infinity || t.depth() < this.maxDepth
+  }
+
+  #start() {
+    this.#push(this.path, this.patterns, new Processor(this.opts))
+  }
+
+  // run one step, return false when there are no more steps
+  #stepSync(): boolean {
     if (this.signal?.aborted) throw this.signal.reason
-    if (this.path.isUnknown()) {
-      await this.path.lstat()
+    const processor = this.#step(true)
+    if (!processor) return false
+    for (const t of processor.subwalkTargets()) {
+      if (this.#shouldRead(t)) {
+        this.#entries(t, t.readdirSync(), processor, true)
+      }
     }
-    await new Promise((res, rej) => {
-      this.walkCB(this.path, this.patterns, () => {
-        if (this.signal?.aborted) {
-          rej(this.signal.reason)
-        } else {
-          res(this.matches)
-        }
-      })
-    })
-    return this.matches
+    return true
   }
 
-  walkSync(): Result<O>[] {
-    if (this.signal?.aborted) throw this.signal.reason
+  #startSync() {
     if (this.path.isUnknown()) {
       this.path.lstatSync()
     }
-    // nothing for the callback to do, because this never pauses
-    this.walkCBSync(this.path, this.patterns, () => {
-      if (this.signal?.aborted) throw this.signal.reason
-    })
-    return this.matches
-  }
-}
-
-export class GlobStream<
-  O extends GlobWalkerOpts = GlobWalkerOpts,
-> extends GlobUtil<O> {
-  results: Minipass<Result<O>, Result<O>>
-
-  constructor(patterns: Pattern[], path: Path, opts: O) {
-    super(patterns, path, opts)
-    this.results = new Minipass<Result<O>, Result<O>>({
-      signal: this.signal,
-      objectMode: true,
-    })
-    this.results.on('drain', () => this.resume())
-    this.results.on('resume', () => this.resume())
+    this.#start()
   }
 
-  matchEmit(e: Result<O>): void {
-    this.results.write(e)
-    if (!this.results.flowing) this.pause()
-  }
-
-  stream(): MatchStream<O> {
-    const target = this.path
-    if (target.isUnknown()) {
-      void target.lstat().then(() => {
-        this.walkCB(target, this.patterns, () => this.results.end())
+  #startAsync() {
+    if (this.signal?.aborted) return this.#fail(this.signal.reason)
+    if (this.path.isUnknown()) {
+      this.#pending++
+      void this.path.lstat().then(() => {
+        this.#pending--
+        this.#start()
+        this.#pump()
       })
     } else {
-      this.walkCB(target, this.patterns, () => this.results.end())
+      this.#start()
+      this.#pump()
     }
-    return this.results
   }
 
-  streamSync(): MatchStream<O> {
-    if (this.path.isUnknown()) {
-      this.path.lstatSync()
+  #take(): IteratorYieldResult<Result<O>> {
+    const value = this.matches[this.#taken++] as Result<O>
+    if (this.#taken === this.matches.length) {
+      this.matches = []
+      this.#taken = 0
+    } else if (
+      this.#taken >= ITERATE_BUFFER &&
+      this.#taken * 2 >= this.matches.length
+    ) {
+      this.matches = this.matches.slice(this.#taken)
+      this.#taken = 0
     }
-    this.walkCBSync(this.path, this.patterns, () => this.results.end())
-    return this.results
+    return { value, done: false }
+  }
+
+  #end() {
+    this.#ended = true
+    this.#targets = []
+    this.#patterns = []
+    this.#processors = []
+    this.#onEnd?.()
+    for (const w of this.#waiting.splice(0)) {
+      if (this.#failure) {
+        w.reject(this.#failure.er)
+        this.#failure = undefined
+      } else {
+        w.resolve(DONE)
+      }
+    }
+  }
+
+  #fail = (er: unknown) => {
+    if (this.#ended) return
+    this.#failure = { er }
+    this.matches = []
+    this.#taken = 0
+    this.#end()
+  }
+
+  #onMatch = () => {
+    this.#pending--
+    this.#pump()
+  }
+
+  #onReaddir(target: Path, entries: Path[], processor: Processor) {
+    this.#pending--
+    if (this.#ended) return
+    try {
+      this.#entries(target, entries, processor, false)
+    } catch (er) {
+      return this.#fail(er)
+    }
+    this.#pump()
+  }
+
+  // Give matches to the next() calls that wait for them, and run steps
+  // until the buffer is full. A cached readdirCB() calls back before it
+  // returns, and that call to #pump() does nothing, because this loop
+  // is still in progress.
+  #pump() {
+    if (this.#pumping || this.#ended) return
+    this.#pumping = true
+    try {
+      while (!this.#ended) {
+        if (this.signal?.aborted) {
+          this.#fail(this.signal.reason)
+          break
+        }
+        while (this.#waiting.length && this.#taken < this.matches.length) {
+          this.#waiting.shift()?.resolve(this.#take())
+        }
+        if (this.matches.length - this.#taken >= this.#limit) break
+        const processor = this.#step(false)
+        if (!processor) break
+        for (const t of processor.subwalkTargets()) {
+          if (!this.#shouldRead(t)) continue
+          this.#pending++
+          t.readdirCB(
+            (_, entries) => this.#onReaddir(t, entries, processor),
+            true,
+          )
+        }
+      }
+    } catch (er) {
+      this.#fail(er)
+    }
+    this.#pumping = false
+    if (!this.#ended && this.#pending === 0 && !this.#targets.length) {
+      this.#end()
+    }
+  }
+
+  /**
+   * Walk the patterns, and return a Promise for all of the matches.
+   */
+  walk(): Promise<Result<O>[]> {
+    return new Promise<Result<O>[]>((res, rej) => {
+      this.#onEnd = () =>
+        this.#failure ? rej(this.#failure.er) : res(this.matches)
+      this.#startAsync()
+    })
+  }
+
+  /**
+   * Synchronous {@link GlobWalker.walk}
+   */
+  walkSync(): Result<O>[] {
+    if (this.signal?.aborted) throw this.signal.reason
+    this.#startSync()
+    while (this.#stepSync());
+    return this.matches
+  }
+
+  /**
+   * Walk the patterns, and give each match when it is found.
+   *
+   * The walk starts on the first call to `next()`. It reads directories
+   * ahead of the consumer, and waits when it holds `ITERATE_BUFFER`
+   * (from path-scurry) matches that the consumer has not taken yet.
+   *
+   * After the signal aborts, `next()` rejects with the reason.
+   */
+  iterate(): AsyncIterableIterator<Result<O>> {
+    this.#limit = ITERATE_BUFFER
+    let started = false
+    return {
+      next: () => {
+        if (!started) {
+          started = true
+          this.#startAsync()
+        }
+        if (this.signal?.aborted) {
+          this.#fail(this.signal.reason)
+          this.matches = []
+          this.#taken = 0
+          this.#failure = undefined
+          return Promise.reject(this.signal.reason)
+        }
+        if (this.#taken < this.matches.length) {
+          const result = this.#take()
+          this.#pump()
+          return Promise.resolve(result)
+        }
+        if (this.#failure) {
+          const { er } = this.#failure
+          this.#failure = undefined
+          return Promise.reject(er)
+        }
+        if (this.#ended) return Promise.resolve(DONE)
+        return new Promise((resolve, reject) => {
+          this.#waiting.push({ resolve, reject })
+          this.#pump()
+        })
+      },
+      return: () => {
+        this.matches = []
+        this.#taken = 0
+        this.#end()
+        return Promise.resolve(DONE)
+      },
+      [Symbol.asyncIterator]() {
+        return this
+      },
+    }
+  }
+
+  /**
+   * Synchronous {@link GlobWalker.iterate}
+   *
+   * The walk starts on the first call to `next()`, and reads the file
+   * system only when it has no more matches to give.
+   *
+   * After the signal aborts, `next()` throws the reason.
+   */
+  iterateSync(): IterableIterator<Result<O>> {
+    let started = false
+    return {
+      next: () => {
+        if (this.signal?.aborted) throw this.signal.reason
+        if (!started) {
+          started = true
+          this.#startSync()
+        }
+        while (this.#taken === this.matches.length) {
+          this.matches = []
+          this.#taken = 0
+          if (!this.#stepSync()) return DONE
+        }
+        return {
+          value: this.matches[this.#taken++] as Result<O>,
+          done: false,
+        }
+      },
+      [Symbol.iterator]() {
+        return this
+      },
+    }
   }
 }

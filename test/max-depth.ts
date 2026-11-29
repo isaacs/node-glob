@@ -6,8 +6,8 @@ import { fileURLToPath } from 'url'
 import {
   Glob,
   glob,
-  globStream,
-  globStreamSync,
+  globIterate,
+  globIterateSync,
   globSync,
 } from '../dist/esm/index.js'
 
@@ -62,23 +62,19 @@ test('set maxDepth', async () => {
     )
   }
 
+  const iterated: string[] = []
+  for await (const p of globIterate(pattern, {
+    cwd,
+    maxDepth,
+    follow: true,
+  })) {
+    iterated.push(p)
+  }
+  assert.deepEqual(j(iterated), expect, 'maxDepth with iterate')
   assert.deepEqual(
-    j(
-      await globStream(pattern, { cwd, maxDepth, follow: true }).collect(),
-    ),
+    j([...globIterateSync(pattern, { cwd, maxDepth, follow: true })]),
     expect,
-    'maxDepth with stream',
-  )
-  assert.deepEqual(
-    j(
-      await globStreamSync(pattern, {
-        cwd,
-        maxDepth,
-        follow: true,
-      }).collect(),
-    ),
-    expect,
-    'maxDepth with streamSync',
+    'maxDepth with iterateSync',
   )
 
   assert.deepEqual(

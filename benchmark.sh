@@ -127,15 +127,14 @@ CJS
 MJS
   t "$NODE" "$wd/bench-working-dir/sync.mjs" "$p"
 
-  echo -n $'current glob syncStream  \t'
-  cat > "$wd/bench-working-dir/stream-sync.mjs" <<MJS
-  import {globStreamSync} from '$wd/dist/esm/index.js'
+  echo -n $'current glob iterateSync \t'
+  cat > "$wd/bench-working-dir/iterate-sync.mjs" <<MJS
+  import {globIterateSync} from '$wd/dist/esm/index.js'
   let c = 0
-  globStreamSync(process.argv[2])
-    .on('data', () => c++)
-    .on('end', () => console.log(c))
+  for (const _ of globIterateSync(process.argv[2])) c++
+  console.log(c)
 MJS
-  t "$NODE" "$wd/bench-working-dir/stream-sync.mjs" "$p"
+  t "$NODE" "$wd/bench-working-dir/iterate-sync.mjs" "$p"
 
   echo '~~ async ~~'
 
@@ -182,15 +181,14 @@ CJS
 MJS
   t "$NODE" "$wd/bench-working-dir/async.mjs" "$p"
 
-  echo -n $'current glob stream      \t'
-  cat > "$wd/bench-working-dir/stream.mjs" <<MJS
-  import {globStream} from '$wd/dist/esm/index.js'
+  echo -n $'current glob iterate     \t'
+  cat > "$wd/bench-working-dir/iterate.mjs" <<MJS
+  import {globIterate} from '$wd/dist/esm/index.js'
   let c = 0
-  globStream(process.argv[2])
-    .on('data', () => c++)
-    .on('end', () => console.log(c))
+  for await (const _ of globIterate(process.argv[2])) c++
+  console.log(c)
 MJS
-  t "$NODE" "$wd/bench-working-dir/stream.mjs" "$p"
+  t "$NODE" "$wd/bench-working-dir/iterate.mjs" "$p"
 
   # echo -n $'current glob sync cjs -e \t'
   # t "$NODE" -e '

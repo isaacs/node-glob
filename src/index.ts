@@ -1,5 +1,4 @@
 import { escape, unescape } from 'minimatch'
-import type { Minipass } from 'minipass'
 import type { Path } from 'path-scurry'
 import type {
   GlobOptions,
@@ -29,62 +28,6 @@ export type {
 export { hasMagic } from './has-magic.js'
 export { Ignore } from './ignore.js'
 export type { IgnoreLike } from './ignore.js'
-export type { MatchStream } from './walker.js'
-
-/**
- * Syncronous form of {@link globStream}. Will read all the matches as fast as
- * you consume them, even all in a single tick if you consume them immediately,
- * but will still respond to backpressure if they're not consumed immediately.
- */
-export function globStreamSync(
-  pattern: string | string[],
-  options: GlobOptionsWithFileTypesTrue,
-): Minipass<Path, Path>
-export function globStreamSync(
-  pattern: string | string[],
-  options: GlobOptionsWithFileTypesFalse,
-): Minipass<string, string>
-export function globStreamSync(
-  pattern: string | string[],
-  options: GlobOptionsWithFileTypesUnset,
-): Minipass<string, string>
-export function globStreamSync(
-  pattern: string | string[],
-  options: GlobOptions,
-): Minipass<Path, Path> | Minipass<string, string>
-export function globStreamSync(
-  pattern: string | string[],
-  options: GlobOptions = {},
-) {
-  return new Glob(pattern, options).streamSync()
-}
-
-/**
- * Return a stream that emits all the strings or `Path` objects and
- * then emits `end` when completed.
- */
-export function globStream(
-  pattern: string | string[],
-  options: GlobOptionsWithFileTypesFalse,
-): Minipass<string, string>
-export function globStream(
-  pattern: string | string[],
-  options: GlobOptionsWithFileTypesTrue,
-): Minipass<Path, Path>
-export function globStream(
-  pattern: string | string[],
-  options?: GlobOptionsWithFileTypesUnset | undefined,
-): Minipass<string, string>
-export function globStream(
-  pattern: string | string[],
-  options: GlobOptions,
-): Minipass<Path, Path> | Minipass<string, string>
-export function globStream(
-  pattern: string | string[],
-  options: GlobOptions = {},
-) {
-  return new Glob(pattern, options).stream()
-}
 
 /**
  * Synchronous form of {@link glob}
@@ -147,19 +90,19 @@ async function glob_(
 export function globIterateSync(
   pattern: string | string[],
   options?: GlobOptionsWithFileTypesUnset | undefined,
-): Generator<string, void, void>
+): IterableIterator<string>
 export function globIterateSync(
   pattern: string | string[],
   options: GlobOptionsWithFileTypesTrue,
-): Generator<Path, void, void>
+): IterableIterator<Path>
 export function globIterateSync(
   pattern: string | string[],
   options: GlobOptionsWithFileTypesFalse,
-): Generator<string, void, void>
+): IterableIterator<string>
 export function globIterateSync(
   pattern: string | string[],
   options: GlobOptions,
-): Generator<Path, void, void> | Generator<string, void, void>
+): IterableIterator<Path> | IterableIterator<string>
 export function globIterateSync(
   pattern: string | string[],
   options: GlobOptions = {},
@@ -173,19 +116,19 @@ export function globIterateSync(
 export function globIterate(
   pattern: string | string[],
   options?: GlobOptionsWithFileTypesUnset | undefined,
-): AsyncGenerator<string, void, void>
+): AsyncIterableIterator<string>
 export function globIterate(
   pattern: string | string[],
   options: GlobOptionsWithFileTypesTrue,
-): AsyncGenerator<Path, void, void>
+): AsyncIterableIterator<Path>
 export function globIterate(
   pattern: string | string[],
   options: GlobOptionsWithFileTypesFalse,
-): AsyncGenerator<string, void, void>
+): AsyncIterableIterator<string>
 export function globIterate(
   pattern: string | string[],
   options: GlobOptions,
-): AsyncGenerator<Path, void, void> | AsyncGenerator<string, void, void>
+): AsyncIterableIterator<Path> | AsyncIterableIterator<string>
 export function globIterate(
   pattern: string | string[],
   options: GlobOptions = {},
@@ -193,15 +136,12 @@ export function globIterate(
   return new Glob(pattern, options).iterate()
 }
 
-// aliases: glob.sync.stream() glob.stream.sync() glob.sync() etc
-export const streamSync = globStreamSync
-export const stream = Object.assign(globStream, { sync: globStreamSync })
+// aliases: glob.sync.iterate() glob.iterate.sync() glob.sync() etc
 export const iterateSync = globIterateSync
 export const iterate = Object.assign(globIterate, {
   sync: globIterateSync,
 })
 export const sync = Object.assign(globSync, {
-  stream: globStreamSync,
   iterate: globIterateSync,
 })
 
@@ -209,10 +149,6 @@ export const glob = Object.assign(glob_, {
   glob: glob_,
   globSync,
   sync,
-  globStream,
-  stream,
-  globStreamSync,
-  streamSync,
   globIterate,
   iterate,
   globIterateSync,

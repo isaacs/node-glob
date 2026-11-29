@@ -3,7 +3,7 @@ import * as fsp from 'fs/promises'
 import { resolve } from 'path'
 import { assert, cleanup, describe, mockImport, test } from 'ubqtest'
 import './00-setup.js'
-import { glob } from '../dist/esm/index.js'
+import { Glob, glob } from '../dist/esm/index.js'
 import type { GlobOptionsWithFileTypesUnset } from '../dist/esm/glob.js'
 import { fileURLToPath } from 'url'
 
@@ -120,3 +120,16 @@ const skip = process.platform === 'win32' && 'skip on windows'
     })
   })
 }
+
+test(
+  'paths with the same realpath, found in the same tick',
+  { skip },
+  async () => {
+    const g = new Glob('a/symlink/**', { realpath: true })
+    const cold = (await g.walk()).sort(alphasort)
+    assert.deepEqual(cold, [...new Set(cold)], 'no duplicates')
+    // the realpaths are in the cache, so the matches all finish together
+    const warm = (await new Glob('a/symlink/**', g).walk()).sort(alphasort)
+    assert.deepEqual(warm, cold)
+  },
+)

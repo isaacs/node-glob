@@ -1,14 +1,9 @@
 import { resolve, sep } from 'path'
-import { assert, test, testdir } from 'ubqtest'
+import type { Path } from 'path-scurry'
+import { assert, describe, test, testdir } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import {
-  Glob,
-  globIterate,
-  globIterateSync,
-  globStream,
-  globStreamSync,
-} from '../dist/esm/index.js'
+import { Glob, globIterate, globIterateSync } from '../dist/esm/index.js'
 import { glob, globSync } from '../dist/esm/index.js'
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const cwd = resolve(__dirname, 'fixtures/a')
@@ -40,62 +35,6 @@ const expect = j([
     ['symlink', 'symlink/a', 'symlink/a/b', 'symlink/a/b/c']
   : []),
 ])
-
-test('stream', () =>
-  new Promise<void>(done => {
-    let sync: boolean = true
-    const s = new Glob('./**', { cwd })
-    const stream = s.stream()
-    const e = new Set(expect)
-    stream.on('data', c => {
-      assert.equal(e.has(c), true, JSON.stringify(c))
-      e.delete(c)
-    })
-    stream.on('end', () => {
-      assert.equal(e.size, 0, 'saw all entries')
-      assert.equal(sync, false, 'did not finish in one tick')
-      const d = new Glob('./**', s)
-      const dream = d.stream()
-      const f = new Set(expect)
-      dream.on('data', c => {
-        assert.equal(f.has(c), true, JSON.stringify(c))
-        f.delete(c)
-      })
-      dream.on('end', () => {
-        assert.equal(f.size, 0, 'saw all entries')
-        done()
-      })
-    })
-    sync = false
-  }))
-
-test('streamSync', () =>
-  new Promise<void>(done => {
-    let sync: boolean = true
-    const s = new Glob('./**', { cwd })
-    const stream = s.streamSync()
-    const e = new Set(expect)
-    stream.on('data', c => {
-      assert.equal(e.has(c), true, JSON.stringify(c))
-      e.delete(c)
-    })
-    stream.on('end', () => {
-      assert.equal(e.size, 0, 'saw all entries')
-      const d = new Glob('./**', s)
-      const dream = d.streamSync()
-      const f = new Set(expect)
-      dream.on('data', c => {
-        assert.equal(f.has(c), true, JSON.stringify(c))
-        f.delete(c)
-      })
-      dream.on('end', () => {
-        assert.equal(f.size, 0, 'saw all entries')
-        assert.equal(sync, true, 'finished synchronously')
-        done()
-      })
-    })
-    sync = false
-  }))
 
 test('iterate', async () => {
   const s = new Glob('./**', { cwd })
@@ -209,40 +148,6 @@ test('iterateSync on main', () => {
   assert.equal(e.size, 0, 'saw all entries')
 })
 
-test('stream on main', () =>
-  new Promise<void>(done => {
-    let sync: boolean = true
-    const stream = globStream('./**', { cwd })
-    const e = new Set(expect)
-    stream.on('data', c => {
-      assert.equal(e.has(c), true, JSON.stringify(c))
-      e.delete(c)
-    })
-    stream.on('end', () => {
-      assert.equal(e.size, 0, 'saw all entries')
-      assert.equal(sync, false, 'did not finish in one tick')
-      done()
-    })
-    sync = false
-  }))
-
-test('streamSync on main', () =>
-  new Promise<void>(done => {
-    let sync: boolean = true
-    const stream = globStreamSync('./**', { cwd })
-    const e = new Set(expect)
-    stream.on('data', c => {
-      assert.equal(e.has(c), true, JSON.stringify(c))
-      e.delete(c)
-    })
-    stream.on('end', () => {
-      assert.equal(e.size, 0, 'saw all entries')
-      assert.equal(sync, true, 'finished synchronously')
-      done()
-    })
-    sync = false
-  }))
-
 test('walk on main', async () => {
   const s = glob('./**', { cwd })
   const e = new Set(expect)
@@ -257,14 +162,115 @@ test('globSync', () => {
   assert.deepEqual(actual, e)
 })
 
-test('stream paused while reads are pending', async () => {
+test('iterate waits while the consumer does not read', async () => {
   const mk = (n: number): Record<string, any> =>
     n ? { a: mk(n - 1), b: mk(n - 1), f: '' } : { f: '' }
-  const cwd = testdir(mk(5))
-  const s = globStream('**', { cwd })
-  // do not read until the walk has paused on a full buffer
-  await new Promise(r => setTimeout(r, 50))
+  const cwd = testdir(mk(9))
+  const s = globIterate('**', { cwd })
   const found: string[] = []
+  const first = await s.next()
+  if (!first.done) found.push(first.value)
+  // do not read until the walk has stopped on a full buffer
+  await new Promise(r => setTimeout(r, 50))
   for await (const p of s) found.push(p)
-  assert.deepEqual(new Set(found), new Set(globSync('**', { cwd })))
+  const expect = globSync('**', { cwd })
+  assert.deepEqual(new Set(found), new Set(expect))
+  assert.equal(found.length, expect.length)
+  assert(found.length > 2000, 'more matches than the buffer holds')
+})
+
+test('iterate a directory larger than the buffer', async () => {
+  const files: Record<string, string> = {}
+  for (let i = 0; i < 3000; i++) files[`f${i}`] = ''
+  const cwd = testdir(files)
+  const found: string[] = []
+  for await (const p of globIterate('*', { cwd })) found.push(p)
+  assert.deepEqual(new Set(found), new Set(Object.keys(files)))
+  assert.equal(found.length, 3000)
+})
+
+test('iterate stops on return()', async () => {
+  const s = globIterate('./**', { cwd })
+  for await (const c of s) {
+    assert.equal(expect.includes(c), true, JSON.stringify(c))
+    break
+  }
+  assert.deepEqual(await s.next(), { value: undefined, done: true })
+})
+
+test('iterate gives matches to all next() calls that wait', async () => {
+  const s = globIterate('./**', { cwd })
+  const results = await Promise.all(
+    [...expect, 'done', 'done'].map(() => s.next()),
+  )
+  assert.deepEqual(
+    new Set(results.filter(r => !r.done).map(r => r.value)),
+    new Set(expect),
+  )
+  assert.equal(results.filter(r => r.done).length, 2)
+})
+
+describe('errors thrown by a custom ignore', () => {
+  const er = { message: 'ignore failed' }
+  const thrown = new Error(er.message)
+  // fail on the entries of the cwd, not on the cwd
+  const ignore = {
+    ignored: (p: Path) => {
+      if (p.name === 'abcdef') throw thrown
+      return false
+    },
+  }
+  // fail on the cwd, in the first step of the walk
+  // fail on an entry that a later step of the walk finds
+  const ignoreDeep = {
+    ignored: (p: Path) => {
+      if (p.name === 'h') throw thrown
+      return false
+    },
+  }
+  const ignoreFirst = {
+    childrenIgnored: () => {
+      throw thrown
+    },
+  }
+  // fail the second time that it sees each path, which is after the
+  // async stat of the match
+  const ignoreSecond = () => {
+    const seen = new Set<Path>()
+    return {
+      ignored: (p: Path) => {
+        if (seen.has(p)) throw thrown
+        seen.add(p)
+        return false
+      },
+    }
+  }
+
+  test('walk', async () => {
+    await assert.rejects(glob('./**', { cwd, ignore }), er)
+    await assert.rejects(glob('./**', { cwd, ignore: ignoreFirst }), er)
+    await assert.rejects(
+      glob('./*', { cwd, stat: true, ignore: ignoreSecond() }),
+      er,
+    )
+  })
+
+  test('walkSync', () => {
+    assert.throws(() => globSync('./**', { cwd, ignore }), er)
+  })
+
+  test('iterate', async () => {
+    await assert.rejects(globIterate('./*', { cwd, ignore }).next(), er)
+    // the walk fails while no next() call waits for it
+    const s = globIterate('./**', { cwd, ignore: ignoreDeep })
+    assert.equal((await s.next()).done, false)
+    await new Promise(r => setTimeout(r, 50))
+    await assert.rejects(s.next(), er)
+    assert.deepEqual(await s.next(), { value: undefined, done: true })
+  })
+
+  test('iterateSync', () => {
+    const s = globIterateSync('./*', { cwd, ignore })
+    assert.throws(() => s.next(), er)
+  })
 })

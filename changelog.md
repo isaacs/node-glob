@@ -6,6 +6,23 @@
   dependency. `Path` objects from `withFileTypes` follow the
   path-scurry 4 changes.
 - Require node `20` or `>=22`.
+- Remove `globStream()`, `globStreamSync()`, `Glob#stream()`,
+  `Glob#streamSync()`, their aliases, the `MatchStream` type, and
+  the `minipass` dependency. Use `glob()`, `globIterate()`, or
+  `globIterateSync()` instead, or `Readable.from(globIterate())`
+  to get a stream.
+- `globIterate()` and `Glob#iterate()` return an
+  `AsyncIterableIterator` instead of an `AsyncGenerator`.
+  `globIterateSync()` and `Glob#iterateSync()` return an
+  `IterableIterator` instead of a `Generator`. The walk starts on
+  the first call to `next()`. After the `signal` aborts, `next()`
+  fails with the abort reason.
+- `glob()` no longer waits for a Promise for each match that
+  needs no file system call, so it is faster.
+- A custom `ignore` object that throws makes `glob()` reject, in
+  place of an uncaught exception.
+- `GlobUtil` and `GlobStream` are removed. `GlobWalker` does all
+  of the walks.
 
 ## 14
 

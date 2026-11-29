@@ -5,8 +5,8 @@ import './00-setup.js'
 import { fileURLToPath } from 'url'
 import {
   glob,
-  globStream,
-  globStreamSync,
+  globIterate,
+  globIterateSync,
   globSync,
 } from '../dist/esm/index.js'
 
@@ -61,49 +61,44 @@ test('mid-abort sync walk', async () => {
   assert.throws(() => globSync('./**', { cwd, signal: ac.signal }), Error)
 })
 
-test('pre abort stream', () =>
-  new Promise<void>(end => {
-    const ac = new AbortController()
-    ac.abort(yeet)
-    const s = globStream('./**', { cwd, signal: ac.signal })
-    s.on('error', er => {
-      assert.equal(er, yeet)
-      end()
-    })
-  }))
+test('pre abort iterate', async () => {
+  const ac = new AbortController()
+  ac.abort(yeet)
+  const s = globIterate('./**', { cwd, signal: ac.signal })
+  await assert.rejects(s.next(), { message: yeet.message })
+})
 
-test('mid-abort stream', () =>
-  new Promise<void>(end => {
-    const ac = new AbortController()
-    const s = globStream('./**', { cwd, signal: ac.signal })
-    s.on('error', er => {
-      assert.equal(er, yeet)
-      end()
-    })
-    s.once('data', () => ac.abort(yeet))
-  }))
+test('mid-abort iterate', async () => {
+  const ac = new AbortController()
+  const s = globIterate('./**', { cwd, signal: ac.signal })
+  assert.equal((await s.next()).done, false)
+  ac.abort(yeet)
+  await assert.rejects(s.next(), { message: yeet.message })
+  await assert.rejects(s.next(), { message: yeet.message })
+})
 
-test('pre abort sync stream', () =>
-  new Promise<void>(end => {
-    const ac = new AbortController()
-    ac.abort(yeet)
-    const s = globStreamSync('./**', { cwd, signal: ac.signal })
-    s.on('error', er => {
-      assert.equal(er, yeet)
-      end()
-    })
-  }))
+test('abort iterate while next() waits', async () => {
+  const ac = new AbortController()
+  const s = globIterate('./**', { cwd, signal: ac.signal })
+  const res = s.next()
+  ac.abort(yeet)
+  await assert.rejects(res, { message: yeet.message })
+})
 
-test('mid-abort sync stream', () =>
-  new Promise<void>(end => {
-    const ac = new AbortController()
-    const s = globStreamSync('./**', { cwd, signal: ac.signal })
-    s.on('error', er => {
-      assert.equal(er, yeet)
-      end()
-    })
-    s.on('data', () => ac.abort(yeet))
-  }))
+test('pre abort sync iterate', () => {
+  const ac = new AbortController()
+  ac.abort(yeet)
+  const s = globIterateSync('./**', { cwd, signal: ac.signal })
+  assert.throws(() => s.next(), Error)
+})
+
+test('mid-abort sync iterate', () => {
+  const ac = new AbortController()
+  const s = globIterateSync('./**', { cwd, signal: ac.signal })
+  assert.equal(s.next().done, false)
+  ac.abort(yeet)
+  assert.throws(() => s.next(), Error)
+})
 
 describe('no more reads after abort', () => {
   const mk = (n: number): Record<string, any> =>
@@ -139,16 +134,21 @@ describe('no more reads after abort', () => {
     assert.equal(c.calls, atReject)
   })
 
-  test('sync stream', () =>
-    new Promise<void>(end => {
-      const ac = new AbortController()
-      const { c, cfs } = counted(ac)
-      const s = globStreamSync('**', { cwd, signal: ac.signal, fs: cfs })
-      s.on('error', er => {
-        assert.equal(er, yeet)
-        assert.equal(c.calls, 1)
-        end()
-      })
-      s.resume()
-    }))
+  test('iterate', async () => {
+    const ac = new AbortController()
+    const { c, cfs } = counted(ac)
+    const s = globIterate('**', { cwd, signal: ac.signal, fs: cfs })
+    await assert.rejects(s.next(), { message: yeet.message })
+    const atReject = c.calls
+    await new Promise(r => setTimeout(r, 100))
+    assert.equal(c.calls, atReject)
+  })
+
+  test('sync iterate', () => {
+    const ac = new AbortController()
+    const { c, cfs } = counted(ac)
+    const s = globIterateSync('**', { cwd, signal: ac.signal, fs: cfs })
+    assert.throws(() => [...s], Error)
+    assert.equal(c.calls, 1)
+  })
 })

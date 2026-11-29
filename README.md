@@ -25,13 +25,13 @@ npm i glob
 
 ```js
 // load using import
-import { glob, globSync, globStream, globStreamSync, Glob } from 'glob'
+import { glob, globSync, globIterate, globIterateSync, Glob } from 'glob'
 // or using commonjs, that's fine, too
 const {
   glob,
   globSync,
-  globStream,
-  globStreamSync,
+  globIterate,
+  globIterateSync,
   Glob,
 } = require('glob')
 
@@ -53,8 +53,10 @@ const images = await glob(['css/*.{png,jpeg}', 'public/*.{png,jpeg}'])
 // of Promise<string[]>
 const imagesAlt = globSync('{css,public}/*.{png,jpeg}')
 
-// you can also stream them, this is a Minipass stream
-const filesStream = globStream(['**/*.dat', 'logs/**/*.log'])
+// you can also iterate over them as they are found
+for await (const file of globIterate(['**/*.dat', 'logs/**/*.log'])) {
+  console.log('found a file:', file)
+}
 
 // construct a Glob object if you wanna do it that way, which
 // allows for much faster walks if you have to look in the same
@@ -77,14 +79,14 @@ for (const file of g2) {
 // check out https://isaacs.github.io/path-scurry/classes/PathBase.html
 // for more info on their API
 const g3 = new Glob('**/baz/**', { withFileTypes: true })
-g3.stream().on('data', path => {
+for await (const path of g3) {
   console.log(
     'got a path object',
     path.fullpath(),
     path.isDirectory(),
     path.readdirSync().map(e => e.name),
   )
-})
+}
 
 // if you use stat:true and withFileTypes, you can sort results
 // by things like modified time, filter by permission mode, etc.
@@ -172,33 +174,24 @@ Synchronous form of `glob()`.
 
 Alias: `glob.sync()`
 
-## `globIterate(pattern: string | string[], options?: GlobOptions) => AsyncGenerator<string>`
+## `globIterate(pattern: string | string[], options?: GlobOptions) => AsyncIterableIterator<string | Path>`
 
-Return an async iterator for walking glob pattern matches.
+Return an async iterator for walking glob pattern matches. The
+walk starts on the first call to `next()`. It reads ahead of the
+consumer, and waits when it holds 1024 matches that the consumer
+has not taken yet.
+
+To get a stream, use `Readable.from(globIterate(pattern))`.
 
 Alias: `glob.iterate()`
 
-## `globIterateSync(pattern: string | string[], options?: GlobOptions) => Generator<string>`
+## `globIterateSync(pattern: string | string[], options?: GlobOptions) => IterableIterator<string | Path>`
 
-Return a sync iterator for walking glob pattern matches.
+Return a sync iterator for walking glob pattern matches. The walk
+starts on the first call to `next()`, and reads the file system
+only when it has no more matches to give.
 
 Alias: `glob.iterate.sync()`, `glob.sync.iterate()`
-
-## `globStream(pattern: string | string[], options?: GlobOptions) => Minipass<string | Path>`
-
-Return a stream that emits all the strings or `Path` objects and
-then emits `end` when completed.
-
-Alias: `glob.stream()`
-
-## `globStreamSync(pattern: string | string[], options?: GlobOptions) => Minipass<string | Path>`
-
-Syncronous form of `globStream()`. Will read all the matches as
-fast as you consume them, even all in a single tick if you
-consume them immediately, but will still respond to backpressure
-if they're not consumed immediately.
-
-Alias: `glob.stream.sync()`, `glob.sync.stream()`
 
 ## `hasMagic(pattern: string | string[], options?: GlobOptions) => boolean`
 
@@ -260,23 +253,15 @@ See full options descriptions below.
 Traversal functions can be called multiple times to run the walk
 again.
 
-### `g.stream()`
-
-Stream results asynchronously.
-
-### `g.streamSync()`
-
-Stream results synchronously.
-
 ### `g.iterate()`
 
-Default async iteration function. Returns an AsyncGenerator that
-iterates over the results.
+Default async iteration function. Returns an async iterator over
+the results.
 
 ### `g.iterateSync()`
 
-Default sync iteration function. Returns a Generator that
-iterates over the results.
+Default sync iteration function. Returns an iterator over the
+results.
 
 ### `g.walk()`
 
@@ -695,7 +680,7 @@ it is the only thing in a path part. That is, `a/**/b` will match
 
 There is no equivalent of the `nonull` option. A pattern that
 does not find any matches simply resolves to nothing. (An empty
-array, immediately ended stream, etc.)
+array, immediately ended iterator, etc.)
 
 If brace expansion is not disabled, then it is performed before
 any other interpretation of the glob pattern. Thus, a pattern

@@ -16,28 +16,6 @@ test('walkSync', () => {
   assert.deepEqual(g.walkSync(), [])
 })
 
-test('stream', async () => {
-  const g = new Glob('**', { cwd })
-  const s = g.stream()
-  s.on('data', () => assert.fail('should not get entries'))
-  assert.deepEqual([...(await s.collect())], [])
-})
-
-test('streamSync', () =>
-  new Promise<void>(done => {
-    const g = new Glob('**', { cwd })
-    const s = g.streamSync()
-    const c: string[] = []
-    s.on('data', p => {
-      assert.fail('should not get entries')
-      c.push(p)
-    })
-    s.on('end', () => {
-      assert.deepEqual(c, [])
-      done()
-    })
-  }))
-
 test('iterate', async () => {
   const g = new Glob('**', { cwd })
   const s = g.iterate()
