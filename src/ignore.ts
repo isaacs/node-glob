@@ -136,27 +136,50 @@ export class Ignore implements IgnoreLike {
   }
 
   ignored(p: Path): boolean {
-    const fullpath = p.fullpath()
-    const fullpaths = `${fullpath}/`
-    const relative = p.relative() || '.'
-    const relatives = `${relative}/`
-    for (const m of this.relative) {
-      if (m.match(relative) || m.match(relatives)) return true
+    return this.ignoredPath(
+      this.relative.length ? p.relative() : '',
+      this.absolute.length ? p.fullpath() : '',
+    )
+  }
+
+  /**
+   * The same as {@link Ignore.ignored}, for a path that has no Path
+   * object.
+   *
+   * @param relative The string that `Path#relative()` gives for the
+   * path. Only used if there are relative patterns.
+   * @param fullpath The string that `Path#fullpath()` gives for the
+   * path. Only used if there are absolute patterns.
+   */
+  ignoredPath(relative: string, fullpath: string): boolean {
+    if (this.relative.length) {
+      relative ||= '.'
+      const relatives = `${relative}/`
+      for (const m of this.relative) {
+        if (m.match(relative) || m.match(relatives)) return true
+      }
     }
-    for (const m of this.absolute) {
-      if (m.match(fullpath) || m.match(fullpaths)) return true
+    if (this.absolute.length) {
+      const fullpaths = `${fullpath}/`
+      for (const m of this.absolute) {
+        if (m.match(fullpath) || m.match(fullpaths)) return true
+      }
     }
     return false
   }
 
   childrenIgnored(p: Path): boolean {
-    const fullpath = `${p.fullpath()}/`
-    const relative = `${p.relative() || '.'}/`
-    for (const m of this.relativeChildren) {
-      if (m.match(relative)) return true
+    if (this.relativeChildren.length) {
+      const relative = `${p.relative() || '.'}/`
+      for (const m of this.relativeChildren) {
+        if (m.match(relative)) return true
+      }
     }
-    for (const m of this.absoluteChildren) {
-      if (m.match(fullpath)) return true
+    if (this.absoluteChildren.length) {
+      const fullpath = `${p.fullpath()}/`
+      for (const m of this.absoluteChildren) {
+        if (m.match(fullpath)) return true
+      }
     }
     return false
   }

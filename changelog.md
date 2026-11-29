@@ -42,8 +42,11 @@
   `Path#readdirLazyCB()` from path-scurry 4.1. It makes a `Path`
   object for a directory entry only if it walks the entry, or if
   the result needs the object. String results need it with
-  `ignore`, `stat`, or `realpath`, and for patterns that can
-  match the same path two times.
+  `stat`, `realpath`, or an `ignore` object, and for patterns
+  that can match the same path two times.
+- Walks with `ignore` patterns are faster, by 12% to 20% in walks
+  of 222k entries with string results. Add `Ignore#ignoredPath()`,
+  which tests the relative and full path strings of a path.
 - `MatchRecord` has `paths` and `flags` arrays in place of the
   `store` Map, and `SubWalks` has `targets` and `patterns` arrays.
   `SubWalks` has an `addEntry()` method. `SubWalks#get()`,

@@ -146,6 +146,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // its name and type, with no Path object
   #strings: boolean
   #ignore?: IgnoreLike
+  // The ignore object, if the walk can test a directory entry with
+  // Ignore#ignoredPath(), with no Path object.
+  #ignoreStrings?: Ignore
   #sep: '\\' | '/'
   signal?: AbortSignal
   maxDepth: number
@@ -203,16 +206,40 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.maxDepth = opts.maxDepth || Infinity
     this.signal = opts.signal
     this.#dedupe = !!opts.realpath || !matchEachPathOnce(patterns)
+    // The walk makes the strings for ignoredPath() in the same way as
+    // the results. With the posix option, those are only the same as
+    // Path#relative() and Path#fullpath() if the separator is `/`.
+    // A walk that does not include child matches adds ignore patterns
+    // from Path objects.
+    if (
+      this.includeChildMatches &&
+      this.#ignore instanceof Ignore &&
+      this.#ignore !== opts.ignore &&
+      (!opts.posix || path.sep === '/')
+    ) {
+      this.#ignoreStrings = this.#ignore
+    }
     this.#strings = !(
       this.#dedupe ||
-      this.#ignore ||
+      (this.#ignore && !this.#ignoreStrings) ||
       opts.withFileTypes ||
       opts.stat
     )
   }
 
   #ignored(path: Path): boolean {
-    return this.seen.has(path) || !!this.#ignore?.ignored?.(path)
+    return this.seen.has(path) || this.#isIgnored(path)
+  }
+  // Ignore#ignoredPath() gets the relative path that the walk makes
+  // from the directory prefix, which is faster than Path#relative().
+  #isIgnored(path: Path): boolean {
+    const ignore = this.#ignoreStrings
+    return ignore ?
+        ignore.ignoredPath(
+          ignore.relative.length ? this.#relative(path) : '',
+          ignore.absolute.length ? path.fullpath() : '',
+        )
+      : !!this.#ignore?.ignored?.(path)
   }
   #childrenIgnored(path: Path): boolean {
     return !!this.#ignore?.childrenIgnored?.(path)
@@ -256,7 +283,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
             !this.opts.follow ||
             !e.isSymbolicLink() ||
             !e.realpathCached()?.isDirectory()) &&
-          !this.#ignore?.ignored?.(e)
+          !this.#isIgnored(e)
       ) ?
         e
       : undefined
@@ -285,7 +312,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   }
 
   matchFinish(e: Path, absolute: boolean) {
-    if (this.#ignore?.ignored?.(e)) return
+    if (this.#isIgnored(e)) return
     this.#matchEmit(e, absolute)
   }
 
@@ -371,7 +398,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (isDir && opts.nodir) return true
     const mark = isDir && opts.mark ? this.#sep : ''
     const { dir } = entries
-    if (opts.absolute ?? absolute) {
+    const ignore = this.#ignoreStrings
+    const abs = opts.absolute ?? absolute
+    let full = ''
+    if (abs || ignore?.absolute.length) {
       if (dir !== this.#absParent) {
         this.#absParent = dir
         this.#absPrefix =
@@ -379,14 +409,19 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
             dir.fullpathPosix() + (dir.parent ? '/' : '')
           : dir.fullpath() + (dir.parent ? dir.sep : '')
       }
-      this.matches.push(
-        (this.#absPrefix + entries.name(i) + mark) as Result<O>,
-      )
+      full = this.#absPrefix + entries.name(i)
+    }
+    let rel = ''
+    if (!abs || ignore?.relative.length) {
+      const pre = this.#relativePrefix(dir)
+      if (pre === undefined) return false
+      rel = pre + entries.name(i)
+    }
+    if (ignore?.ignoredPath(rel, full)) return true
+    if (abs) {
+      this.matches.push((full + mark) as Result<O>)
       return true
     }
-    const pre = this.#relativePrefix(dir)
-    if (pre === undefined) return false
-    const rel = pre + entries.name(i)
     const dot =
       opts.dotRelative && !rel.startsWith(`..${this.#sep}`) ?
         `.${this.#sep}`
