@@ -929,17 +929,17 @@ benefits and drawbacks.
 
 Both have very nice APIs and are reasonably fast.
 
-`fast-glob` is, as far as I am aware, the fastest sync glob
-implementation in JavaScript today. However, there are many
-cases where the choices that `fast-glob` makes in pursuit of
-speed mean that its results differ from the results returned by
-Bash and other sh-like shells, which may be surprising.
+`fast-glob` is a very fast glob implementation. However, there
+are many cases where the choices that `fast-glob` makes in
+pursuit of speed mean that its results differ from the results
+returned by Bash and other sh-like shells, which may be
+surprising.
 
 In the [benchmarks below](#benchmark-results), which walk over
 200k files nested 4 directories deep, the sync `fast-glob` takes
-about 25% less time than this module, and the async `fast-glob`
-takes about 5% more, for the patterns where they return the same
-results[1](#fn-webscale). However, there are some inconsistencies
+about 9% more time than this module, and the async `fast-glob`
+takes about 65% more, for the patterns where they return the same
+results[1](#fn-webscale). There are also some inconsistencies
 with Bash matching behavior that this module does not suffer
 from:
 
@@ -955,9 +955,9 @@ from:
 
 Globby exhibits all of the same pattern semantics as fast-glob,
 (as it is a wrapper around fast-glob). In the benchmarks below,
-the sync `globby` takes about 10% less time than this module, and
-the async `globby` takes about 15% more, for the patterns where
-they return the same results. It takes about 10-20% more time
+the sync `globby` takes about 30% more time than this module, and
+the async `globby` takes about 90% more, for the patterns where
+they return the same results. It takes about 15-20% more time
 than `fast-glob`. However, it adds some API conveniences that may
 be worth the costs.
 
@@ -1000,363 +1000,363 @@ implementations return different results.
 ```
 --- pattern: '{0000,0,1111,1}/{0000,0,1111,1}/{0000,0,1111,1}/**' ---
 ~~ sync ~~
-fast-glob sync           	0m0.046s  1600
-globby sync              	0m0.050s  1600
+fast-glob sync           	0m0.043s  1600
+globby sync              	0m0.054s  1600
 fs.globSync              	0m0.040s  1776
-current globSync mjs     	0m0.048s  1776
-current glob syncStream  	0m0.046s  1776
+current globSync mjs     	0m0.037s  1776
+current glob iterateSync 	0m0.037s  1776
 ~~ async ~~
-fast-glob async          	0m0.047s  1600
-globby async             	0m0.053s  1600
-fs.glob                  	0m0.054s  1776
-current glob async mjs   	0m0.050s  1776
-current glob stream      	0m0.051s  1776
+fast-glob async          	0m0.048s  1600
+globby async             	0m0.058s  1600
+fs.glob                  	0m0.055s  1776
+current glob async mjs   	0m0.041s  1776
+current glob iterate     	0m0.041s  1776
 
 --- pattern: '**' ---
 ~~ sync ~~
-fast-glob sync           	0m0.340s  200002
-globby sync              	0m0.423s  200002
-fs.globSync              	0m0.692s  222223
-current globSync mjs     	0m0.437s  222223
-current glob syncStream  	0m0.408s  222223
+fast-glob sync           	0m0.358s  200002
+globby sync              	0m0.448s  200002
+fs.globSync              	0m0.733s  222223
+current globSync mjs     	0m0.283s  222223
+current glob iterateSync 	0m0.274s  222223
 ~~ async ~~
-fast-glob async          	0m0.491s  200002
-globby async             	0m0.569s  200002
-fs.glob                  	0m1.889s  222223
-current glob async mjs   	0m0.464s  222223
-current glob stream      	0m0.442s  222223
+fast-glob async          	0m0.488s  200002
+globby async             	0m0.603s  200002
+fs.glob                  	0m1.939s  222223
+current glob async mjs   	0m0.261s  222223
+current glob iterate     	0m0.260s  222223
 
 --- pattern: '**/..' ---
 ~~ sync ~~
-fast-glob sync           	0m0.260s  0
-globby sync              	0m0.432s  200002
-fs.globSync              	0m0.531s  2222
-current globSync mjs     	0m0.351s  2222
-current glob syncStream  	0m0.347s  2222
+fast-glob sync           	0m0.266s  0
+globby sync              	0m0.446s  200002
+fs.globSync              	0m0.550s  2222
+current globSync mjs     	0m0.281s  2222
+current glob iterateSync 	0m0.282s  2222
 ~~ async ~~
-fast-glob async          	0m0.381s  0
-globby async             	0m0.569s  200002
-fs.glob                  	0m1.632s  2222
-current glob async mjs   	0m0.373s  2222
-current glob stream      	0m0.366s  2222
+fast-glob async          	0m0.414s  0
+globby async             	0m0.593s  200002
+fs.glob                  	0m1.684s  2222
+current glob async mjs   	0m0.254s  2222
+current glob iterate     	0m0.259s  2222
 
 --- pattern: './**/0/**/0/**/0/**/0/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.263s  10
-globby sync              	0m0.267s  10
-fs.globSync              	0m0.547s  10
-current globSync mjs     	0m0.335s  10
-current glob syncStream  	0m0.334s  10
+fast-glob sync           	0m0.265s  10
+globby sync              	0m0.279s  10
+fs.globSync              	0m0.568s  10
+current globSync mjs     	0m0.273s  10
+current glob iterateSync 	0m0.275s  10
 ~~ async ~~
-fast-glob async          	0m0.374s  10
-globby async             	0m0.388s  10
-fs.glob                  	0m1.676s  10
-current glob async mjs   	0m0.342s  10
-current glob stream      	0m0.340s  10
+fast-glob async          	0m0.408s  10
+globby async             	0m0.420s  10
+fs.glob                  	0m1.711s  10
+current glob async mjs   	0m0.270s  10
+current glob iterate     	0m0.254s  10
 
 --- pattern: './**/[01]/**/[12]/**/[23]/**/[45]/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.270s  160
-globby sync              	0m0.269s  160
-fs.globSync              	0m0.588s  160
-current globSync mjs     	0m0.344s  160
-current glob syncStream  	0m0.348s  160
+fast-glob sync           	0m0.275s  160
+globby sync              	0m0.282s  160
+fs.globSync              	0m0.609s  160
+current globSync mjs     	0m0.287s  160
+current glob iterateSync 	0m0.281s  160
 ~~ async ~~
-fast-glob async          	0m0.380s  160
-globby async             	0m0.401s  160
-fs.glob                  	0m1.715s  160
-current glob async mjs   	0m0.346s  160
-current glob stream      	0m0.345s  160
+fast-glob async          	0m0.418s  160
+globby async             	0m0.433s  160
+fs.glob                  	0m1.762s  160
+current glob async mjs   	0m0.261s  160
+current glob iterate     	0m0.262s  160
 
 --- pattern: './**/0/**/0/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.269s  5230
-globby sync              	0m0.276s  5230
-fs.globSync              	0m0.555s  5230
-current globSync mjs     	0m0.343s  5230
-current glob syncStream  	0m0.340s  5230
+fast-glob sync           	0m0.276s  5230
+globby sync              	0m0.286s  5230
+fs.globSync              	0m0.573s  5230
+current globSync mjs     	0m0.282s  5230
+current glob iterateSync 	0m0.278s  5230
 ~~ async ~~
-fast-glob async          	0m0.381s  5230
-globby async             	0m0.399s  5230
-fs.glob                  	0m1.662s  5230
-current glob async mjs   	0m0.345s  5230
-current glob stream      	0m0.344s  5230
+fast-glob async          	0m0.416s  5230
+globby async             	0m0.435s  5230
+fs.glob                  	0m1.706s  5230
+current glob async mjs   	0m0.275s  5230
+current glob iterate     	0m0.273s  5230
 
 --- pattern: '**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.336s  200000
-globby sync              	0m0.425s  200000
-fs.globSync              	0m0.697s  200000
-current globSync mjs     	0m0.438s  200000
-current glob syncStream  	0m0.411s  200000
+fast-glob sync           	0m0.349s  200000
+globby sync              	0m0.458s  200000
+fs.globSync              	0m0.717s  200000
+current globSync mjs     	0m0.291s  200000
+current glob iterateSync 	0m0.280s  200000
 ~~ async ~~
-fast-glob async          	0m0.489s  200000
-globby async             	0m0.563s  200000
-fs.glob                  	0m1.866s  200000
-current glob async mjs   	0m0.467s  200000
-current glob stream      	0m0.429s  200000
+fast-glob async          	0m0.490s  200000
+globby async             	0m0.598s  200000
+fs.glob                  	0m1.915s  200000
+current glob async mjs   	0m0.267s  200000
+current glob iterate     	0m0.275s  200000
 
 --- pattern: '{**/*.txt,**/?/**/*.txt,**/?/**/?/**/*.txt,**/?/**/?/**/?/**/*.txt,**/?/**/?/**/?/**/?/**/*.txt}' ---
 ~~ sync ~~
-fast-glob sync           	0m0.339s  200000
-globby sync              	0m0.428s  200000
-fs.globSync              	0m1.093s  200000
-current globSync mjs     	0m0.463s  200000
-current glob syncStream  	0m0.436s  200000
+fast-glob sync           	0m0.355s  200000
+globby sync              	0m0.442s  200000
+fs.globSync              	0m1.122s  200000
+current globSync mjs     	0m0.319s  200000
+current glob iterateSync 	0m0.301s  200000
 ~~ async ~~
-fast-glob async          	0m0.485s  200000
-globby async             	0m0.570s  200000
-fs.glob                  	0m2.303s  200000
-current glob async mjs   	0m0.499s  200000
-current glob stream      	0m0.480s  200000
+fast-glob async          	0m0.490s  200000
+globby async             	0m0.602s  200000
+fs.glob                  	0m2.390s  200000
+current glob async mjs   	0m0.298s  200000
+current glob iterate     	0m0.302s  200000
 
 --- pattern: '**/5555/0000/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.265s  1000
-globby sync              	0m0.269s  1000
-fs.globSync              	0m0.525s  1000
-current globSync mjs     	0m0.356s  1000
-current glob syncStream  	0m0.360s  1000
+fast-glob sync           	0m0.268s  1000
+globby sync              	0m0.274s  1000
+fs.globSync              	0m0.544s  1000
+current globSync mjs     	0m0.268s  1000
+current glob iterateSync 	0m0.276s  1000
 ~~ async ~~
-fast-glob async          	0m0.375s  1000
-globby async             	0m0.383s  1000
-fs.glob                  	0m1.592s  1000
-current glob async mjs   	0m0.361s  1000
-current glob stream      	0m0.366s  1000
+fast-glob async          	0m0.414s  1000
+globby async             	0m0.422s  1000
+fs.glob                  	0m1.659s  1000
+current glob async mjs   	0m0.243s  1000
+current glob iterate     	0m0.251s  1000
 
 --- pattern: './**/0/**/../[01]/**/0/../**/0/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.261s  0
-globby sync              	0m0.263s  0
-fs.globSync              	0m0.754s  4880
-current globSync mjs     	0m0.351s  4880
-current glob syncStream  	0m0.350s  4880
+fast-glob sync           	0m0.266s  0
+globby sync              	0m0.274s  0
+fs.globSync              	0m0.771s  4880
+current globSync mjs     	0m0.288s  4880
+current glob iterateSync 	0m0.290s  4880
 ~~ async ~~
-fast-glob async          	0m0.363s  0
-globby async             	0m0.382s  0
-fs.glob                  	0m1.869s  4880
-current glob async mjs   	0m0.370s  4880
-current glob stream      	0m0.367s  4880
+fast-glob async          	0m0.411s  0
+globby async             	0m0.430s  0
+fs.glob                  	0m1.959s  4880
+current glob async mjs   	0m0.291s  4880
+current glob iterate     	0m0.293s  4880
 
 --- pattern: '**/????/????/????/????/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.297s  100000
-globby sync              	0m0.349s  100000
-fs.globSync              	0m0.681s  100000
-current globSync mjs     	0m0.404s  100000
-current glob syncStream  	0m0.399s  100000
+fast-glob sync           	0m0.305s  100000
+globby sync              	0m0.370s  100000
+fs.globSync              	0m0.703s  100000
+current globSync mjs     	0m0.288s  100000
+current glob iterateSync 	0m0.283s  100000
 ~~ async ~~
-fast-glob async          	0m0.440s  100000
-globby async             	0m0.484s  100000
-fs.glob                  	0m1.805s  100000
-current glob async mjs   	0m0.418s  100000
-current glob stream      	0m0.413s  100000
+fast-glob async          	0m0.450s  100000
+globby async             	0m0.526s  100000
+fs.glob                  	0m1.899s  100000
+current glob async mjs   	0m0.271s  100000
+current glob iterate     	0m0.275s  100000
 
 --- pattern: './{**/?{/**/?{/**/?{/**/?,,,,},,,,},,,,},,,}/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.337s  200000
-globby sync              	0m0.427s  200000
-fs.globSync              	0m1.264s  200000
-current globSync mjs     	0m0.465s  200000
-current glob syncStream  	0m0.446s  200000
+fast-glob sync           	0m0.355s  200000
+globby sync              	0m0.449s  200000
+fs.globSync              	0m1.295s  200000
+current globSync mjs     	0m0.340s  200000
+current glob iterateSync 	0m0.330s  200000
 ~~ async ~~
-fast-glob async          	0m0.491s  200000
-globby async             	0m0.562s  200000
-fs.glob                  	0m2.508s  200000
-current glob async mjs   	0m0.494s  200000
-current glob stream      	0m0.473s  200000
+fast-glob async          	0m0.495s  200000
+globby async             	0m0.602s  200000
+fs.glob                  	0m2.580s  200000
+current glob async mjs   	0m0.347s  200000
+current glob iterate     	0m0.354s  200000
 
 --- pattern: '**/!(0|9).txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.327s  160000
-globby sync              	0m0.404s  160000
-fs.globSync              	0m0.687s  180000
-current globSync mjs     	0m0.462s  180000
-current glob syncStream  	0m0.418s  180000
+fast-glob sync           	0m0.342s  160000
+globby sync              	0m0.423s  160000
+fs.globSync              	0m0.720s  180000
+current globSync mjs     	0m0.297s  180000
+current glob iterateSync 	0m0.283s  180000
 ~~ async ~~
-fast-glob async          	0m0.474s  160000
-globby async             	0m0.552s  160000
-fs.glob                  	0m1.876s  180000
-current glob async mjs   	0m0.465s  180000
-current glob stream      	0m0.436s  180000
+fast-glob async          	0m0.477s  160000
+globby async             	0m0.567s  160000
+fs.glob                  	0m1.936s  180000
+current glob async mjs   	0m0.266s  180000
+current glob iterate     	0m0.273s  180000
 
 --- pattern: './{*/**/../{*/**/../{*/**/../{*/**/../{*/**,,,,},,,,},,,,},,,,},,,,}/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.262s  0
-globby sync              	0m0.264s  0
-fs.globSync              	0m0.933s  200000
-current globSync mjs     	0m0.557s  200000
-current glob syncStream  	0m0.541s  200000
+fast-glob sync           	0m0.264s  0
+globby sync              	0m0.276s  0
+fs.globSync              	0m0.971s  200000
+current globSync mjs     	0m0.422s  200000
+current glob iterateSync 	0m0.403s  200000
 ~~ async ~~
-fast-glob async          	0m0.377s  0
-globby async             	0m0.414s  0
-fs.glob                  	0m2.135s  200000
-current glob async mjs   	0m0.662s  200000
-current glob stream      	0m0.639s  200000
+fast-glob async          	0m0.413s  0
+globby async             	0m0.422s  0
+fs.glob                  	0m2.209s  200000
+current glob async mjs   	0m0.469s  200000
+current glob iterate     	0m0.453s  200000
 
 --- pattern: './*/**/../*/**/../*/**/../*/**/../*/**/../*/**/../*/**/../*/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.256s  0
-globby sync              	0m0.262s  0
-fs.globSync              	0m0.716s  200000
-current globSync mjs     	0m0.519s  200000
-current glob syncStream  	0m0.494s  200000
+fast-glob sync           	0m0.266s  0
+globby sync              	0m0.273s  0
+fs.globSync              	0m0.738s  200000
+current globSync mjs     	0m0.374s  200000
+current glob iterateSync 	0m0.375s  200000
 ~~ async ~~
-fast-glob async          	0m0.363s  0
-globby async             	0m0.374s  0
-fs.glob                  	0m1.870s  200000
-current glob async mjs   	0m0.565s  200000
-current glob stream      	0m0.542s  200000
+fast-glob async          	0m0.416s  0
+globby async             	0m0.434s  0
+fs.glob                  	0m1.965s  200000
+current glob async mjs   	0m0.349s  200000
+current glob iterate     	0m0.368s  200000
 
 --- pattern: './*/**/../*/**/../*/**/../*/**/../*/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.259s  0
-globby sync              	0m0.262s  0
-fs.globSync              	0m0.725s  200000
-current globSync mjs     	0m0.488s  200000
-current glob syncStream  	0m0.459s  200000
+fast-glob sync           	0m0.261s  0
+globby sync              	0m0.268s  0
+fs.globSync              	0m0.749s  200000
+current globSync mjs     	0m0.344s  200000
+current glob iterateSync 	0m0.334s  200000
 ~~ async ~~
-fast-glob async          	0m0.366s  0
-globby async             	0m0.379s  0
-fs.glob                  	0m1.878s  200000
-current glob async mjs   	0m0.522s  200000
-current glob stream      	0m0.495s  200000
+fast-glob async          	0m0.415s  0
+globby async             	0m0.435s  0
+fs.glob                  	0m1.960s  200000
+current glob async mjs   	0m0.325s  200000
+current glob iterate     	0m0.334s  200000
 
 --- pattern: './0/**/../1/**/../2/**/../3/**/../4/**/../5/**/../6/**/../7/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.050s  0
-globby sync              	0m0.055s  0
-fs.globSync              	0m1.134s  28970
-current globSync mjs     	0m0.290s  28970
-current glob syncStream  	0m0.287s  28970
+fast-glob sync           	0m0.053s  0
+globby sync              	0m0.060s  0
+fs.globSync              	0m1.155s  28970
+current globSync mjs     	0m0.216s  28970
+current glob iterateSync 	0m0.212s  28970
 ~~ async ~~
-fast-glob async          	0m0.055s  0
-globby async             	0m0.064s  0
-fs.glob                  	0m1.745s  28970
-current glob async mjs   	0m0.307s  28970
-current glob stream      	0m0.301s  28970
+fast-glob async          	0m0.058s  0
+globby async             	0m0.069s  0
+fs.glob                  	0m1.726s  28970
+current glob async mjs   	0m0.252s  28970
+current glob iterate     	0m0.245s  28970
 
 --- pattern: './**/?/**/?/**/?/**/?/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.305s  100000
-globby sync              	0m0.353s  100000
-fs.globSync              	0m0.750s  100000
-current globSync mjs     	0m0.400s  100000
-current glob syncStream  	0m0.403s  100000
+fast-glob sync           	0m0.320s  100000
+globby sync              	0m0.368s  100000
+fs.globSync              	0m0.765s  100000
+current globSync mjs     	0m0.301s  100000
+current glob iterateSync 	0m0.297s  100000
 ~~ async ~~
-fast-glob async          	0m0.466s  100000
-globby async             	0m0.513s  100000
-fs.glob                  	0m1.900s  100000
-current glob async mjs   	0m0.415s  100000
-current glob stream      	0m0.412s  100000
+fast-glob async          	0m0.460s  100000
+globby async             	0m0.514s  100000
+fs.glob                  	0m1.942s  100000
+current glob async mjs   	0m0.291s  100000
+current glob iterate     	0m0.294s  100000
 
 --- pattern: '**/*/**/*/**/*/**/*/**' ---
 ~~ sync ~~
-fast-glob sync           	0m0.371s  200000
-globby sync              	0m0.470s  200000
-fs.globSync              	0m0.907s  220000
-current globSync mjs     	0m0.476s  220000
-current glob syncStream  	0m0.452s  220000
+fast-glob sync           	0m0.382s  200000
+globby sync              	0m0.514s  200000
+fs.globSync              	0m0.924s  220000
+current globSync mjs     	0m0.325s  220000
+current glob iterateSync 	0m0.309s  220000
 ~~ async ~~
-fast-glob async          	0m0.526s  200000
-globby async             	0m0.611s  200000
-fs.glob                  	0m2.094s  220000
-current glob async mjs   	0m0.521s  220000
-current glob stream      	0m0.498s  220000
+fast-glob async          	0m0.525s  200000
+globby async             	0m0.616s  200000
+fs.glob                  	0m2.159s  220000
+current glob async mjs   	0m0.311s  220000
+current glob iterate     	0m0.313s  220000
 
 --- pattern: './**/*/**/*/**/*/**/*/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.367s  200000
-globby sync              	0m0.459s  200000
-fs.globSync              	0m0.911s  200000
-current globSync mjs     	0m0.481s  200000
-current glob syncStream  	0m0.454s  200000
+fast-glob sync           	0m0.376s  200000
+globby sync              	0m0.495s  200000
+fs.globSync              	0m0.950s  200000
+current globSync mjs     	0m0.335s  200000
+current glob iterateSync 	0m0.325s  200000
 ~~ async ~~
-fast-glob async          	0m0.519s  200000
-globby async             	0m0.596s  200000
-fs.glob                  	0m2.140s  200000
-current glob async mjs   	0m0.508s  200000
-current glob stream      	0m0.483s  200000
+fast-glob async          	0m0.520s  200000
+globby async             	0m0.612s  200000
+fs.glob                  	0m2.180s  200000
+current glob async mjs   	0m0.327s  200000
+current glob iterate     	0m0.328s  200000
 
 --- pattern: '**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.336s  200000
-globby sync              	0m0.425s  200000
-fs.globSync              	0m0.698s  200000
-current globSync mjs     	0m0.437s  200000
-current glob syncStream  	0m0.430s  200000
+fast-glob sync           	0m0.348s  200000
+globby sync              	0m0.452s  200000
+fs.globSync              	0m0.726s  200000
+current globSync mjs     	0m0.288s  200000
+current glob iterateSync 	0m0.281s  200000
 ~~ async ~~
-fast-glob async          	0m0.483s  200000
-globby async             	0m0.565s  200000
-fs.glob                  	0m1.874s  200000
-current glob async mjs   	0m0.462s  200000
-current glob stream      	0m0.468s  200000
+fast-glob async          	0m0.491s  200000
+globby async             	0m0.602s  200000
+fs.glob                  	0m1.911s  200000
+current glob async mjs   	0m0.274s  200000
+current glob iterate     	0m0.267s  200000
 
 --- pattern: './**/**/**/**/**/**/**/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.346s  200000
-globby sync              	0m0.442s  200000
-fs.globSync              	0m0.721s  200000
-current globSync mjs     	0m0.437s  200000
-current glob syncStream  	0m0.417s  200000
+fast-glob sync           	0m0.348s  200000
+globby sync              	0m0.451s  200000
+fs.globSync              	0m0.746s  200000
+current globSync mjs     	0m0.306s  200000
+current glob iterateSync 	0m0.288s  200000
 ~~ async ~~
-fast-glob async          	0m0.522s  200000
-globby async             	0m0.595s  200000
-fs.glob                  	0m1.892s  200000
-current glob async mjs   	0m0.486s  200000
-current glob stream      	0m0.468s  200000
+fast-glob async          	0m0.484s  200000
+globby async             	0m0.599s  200000
+fs.glob                  	0m1.959s  200000
+current glob async mjs   	0m0.298s  200000
+current glob iterate     	0m0.310s  200000
 
 --- pattern: '**/*/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.343s  200000
-globby sync              	0m0.434s  200000
-fs.globSync              	0m0.753s  200000
-current globSync mjs     	0m0.448s  200000
-current glob syncStream  	0m0.446s  200000
+fast-glob sync           	0m0.358s  200000
+globby sync              	0m0.448s  200000
+fs.globSync              	0m0.770s  200000
+current globSync mjs     	0m0.300s  200000
+current glob iterateSync 	0m0.290s  200000
 ~~ async ~~
-fast-glob async          	0m0.516s  200000
-globby async             	0m0.576s  200000
-fs.glob                  	0m1.936s  200000
-current glob async mjs   	0m0.492s  200000
-current glob stream      	0m0.465s  200000
+fast-glob async          	0m0.506s  200000
+globby async             	0m0.597s  200000
+fs.glob                  	0m1.977s  200000
+current glob async mjs   	0m0.273s  200000
+current glob iterate     	0m0.285s  200000
 
 --- pattern: '**/*/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.341s  200000
-globby sync              	0m0.429s  200000
-fs.globSync              	0m0.772s  200000
-current globSync mjs     	0m0.451s  200000
-current glob syncStream  	0m0.434s  200000
+fast-glob sync           	0m0.348s  200000
+globby sync              	0m0.463s  200000
+fs.globSync              	0m0.782s  200000
+current globSync mjs     	0m0.296s  200000
+current glob iterateSync 	0m0.294s  200000
 ~~ async ~~
-fast-glob async          	0m0.492s  200000
-globby async             	0m0.565s  200000
-fs.glob                  	0m1.927s  200000
-current glob async mjs   	0m0.480s  200000
-current glob stream      	0m0.447s  200000
+fast-glob async          	0m0.493s  200000
+globby async             	0m0.607s  200000
+fs.glob                  	0m1.997s  200000
+current glob async mjs   	0m0.272s  200000
+current glob iterate     	0m0.287s  200000
 
 --- pattern: '**/[0-9]/**/*.txt' ---
 ~~ sync ~~
-fast-glob sync           	0m0.307s  100000
-globby sync              	0m0.347s  100000
-fs.globSync              	0m0.667s  100000
-current globSync mjs     	0m0.393s  100000
-current glob syncStream  	0m0.396s  100000
+fast-glob sync           	0m0.319s  100000
+globby sync              	0m0.360s  100000
+fs.globSync              	0m0.674s  100000
+current globSync mjs     	0m0.282s  100000
+current glob iterateSync 	0m0.277s  100000
 ~~ async ~~
-fast-glob async          	0m0.458s  100000
-globby async             	0m0.490s  100000
-fs.glob                  	0m1.894s  100000
-current glob async mjs   	0m0.433s  100000
-current glob stream      	0m0.426s  100000
+fast-glob async          	0m0.460s  100000
+globby async             	0m0.509s  100000
+fs.glob                  	0m1.863s  100000
+current glob async mjs   	0m0.252s  100000
+current glob iterate     	0m0.255s  100000
 
 --- total of the medians ---
-fast-glob sync (sync)               	7.153s
-globby sync (sync)                  	8.484s
-fs.globSync (sync)                  	18.341s
-current globSync mjs (sync)         	10.174s
-current glob syncStream (sync)      	9.856s
-fast-glob async (async)             	10.314s
-globby async (async)                	11.617s
-fs.glob (async)                     	45.732s
-current glob async mjs (async)      	10.847s
-current glob stream (async)         	10.496s
+fast-glob sync (sync)               	7.366s
+globby sync (sync)                  	8.913s
+fs.globSync (sync)                  	18.895s
+current globSync mjs (sync)         	7.323s
+current glob iterateSync (sync)     	7.155s
+fast-glob async (async)             	10.660s
+globby async (async)                	12.305s
+fs.glob (async)                     	47.043s
+current glob async mjs (async)      	7.038s
+current glob iterate (async)        	7.111s
 ```

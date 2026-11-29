@@ -17,6 +17,9 @@
   `IterableIterator` instead of a `Generator`. The walk starts on
   the first call to `next()`. After the `signal` aborts, `next()`
   fails with the abort reason.
+- Much faster walks. In the benchmarks in the readme, the total
+  time is about 28% less for `globSync()` and about 35% less for
+  `glob()` than in version 14.
 - `glob()` no longer waits for a Promise for each match that
   needs no file system call, so it is faster.
 - A walk adds no `abort` listener to the `signal`, so a signal

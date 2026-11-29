@@ -19,7 +19,7 @@ cat > "$wd/bench-working-dir/package.json" <<PJ
     "fast-glob": "3",
     "glob7": "npm:glob@7",
     "glob8": "npm:glob@8",
-    "globby": "13"
+    "globby": "16"
   }
 }
 PJ
@@ -122,14 +122,14 @@ CJS
 
   echo -n $'current globSync mjs    \t'
   cat > "$wd/bench-working-dir/sync.mjs" <<MJS
-  import {globSync} from '$wd/dist/esm/index.js'
+  import {globSync} from '$wd/dist/esm/index.min.js'
   console.log(globSync(process.argv[2]).length)
 MJS
   t "$NODE" "$wd/bench-working-dir/sync.mjs" "$p"
 
   echo -n $'current glob iterateSync \t'
   cat > "$wd/bench-working-dir/iterate-sync.mjs" <<MJS
-  import {globIterateSync} from '$wd/dist/esm/index.js'
+  import {globIterateSync} from '$wd/dist/esm/index.min.js'
   let c = 0
   for (const _ of globIterateSync(process.argv[2])) c++
   console.log(c)
@@ -176,14 +176,14 @@ CJS
 
   echo -n $'current glob async mjs   \t'
   cat > "$wd/bench-working-dir/async.mjs" <<MJS
-  import { glob } from '$wd/dist/esm/index.js'
+  import { glob } from '$wd/dist/esm/index.min.js'
   glob(process.argv[2]).then(files => console.log(files.length))
 MJS
   t "$NODE" "$wd/bench-working-dir/async.mjs" "$p"
 
   echo -n $'current glob iterate     \t'
   cat > "$wd/bench-working-dir/iterate.mjs" <<MJS
-  import {globIterate} from '$wd/dist/esm/index.js'
+  import {globIterate} from '$wd/dist/esm/index.min.js'
   let c = 0
   for await (const _ of globIterate(process.argv[2])) c++
   console.log(c)
