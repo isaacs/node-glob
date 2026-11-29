@@ -33,7 +33,10 @@ test('default linux when not found', async () => {
   })
   const { Glob } = (await mockImport(
     () => import('../dist/esm/index.js'),
-    [],
+    [
+      [() => import('../dist/esm/glob.js'), {}],
+      [() => import('../dist/esm/ignore.js'), {}],
+    ],
   )) as typeof import('../dist/esm/index.js')
   const g = new Glob('.', {})
   assert.equal(g.platform, 'linux')
