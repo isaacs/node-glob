@@ -1,7 +1,7 @@
 {
   "author": "Isaac Z. Schlueter <i@izs.me> (https://blog.izs.me/)",
   "name": "glob",
-  "description": "the most correct and second fastest glob implementation in JavaScript",
+  "description": "the correct fast glob implementation in JavaScript",
   "version": "14.0.6",
   "type": "module",
   "tshy": {
