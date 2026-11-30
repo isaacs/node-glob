@@ -910,12 +910,12 @@ npm run prof
   Bash pattern expansion semantics, and as fast as possible
   within that constraint, and either need features or platform
   support that Node 27 cannot offer, _use this module_.
-- If you are reasonably sure that the patterns you will encounter
-  are relatively simple, and are willing to sacrifice some
-  correctness to get a modest speed improvement, _use
+- If you are sure that the patterns you will encounter are simple
+  and [trusted](#redos-protection), and are willing to sacrifice
+  some correctness to get a modest speed improvement, _use
   [tinyglobby](http://npm.im/tinyglobby)_.
-- If you are reasonably sure that the patterns you will encounter
-  are relatively simple, and want the convenience of
+- If you are sure that the patterns you will encounter are simple
+  and [trusted](#redos-protection), and want the convenience of
   automatically respecting `.gitignore` files, and are willing to
   sacrifice correctness _and_ take a significant speed hit for
   those features, _use [globby](http://npm.im/globby)_.
