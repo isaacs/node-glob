@@ -3,10 +3,8 @@
 Match files using the patterns the shell uses.
 
 The safest ([no ReDoS](#redos-protection)), most correct, and
-second fastest glob implementation in JavaScript. (See
-[**Comparison to Other JavaScript Glob
-Implementations**](#comparison-to-other-javascript-glob-implementations)
-at the bottom of this readme.)
+[second
+fastest](#comparison-to-other-javascript-glob-implementations) glob implementation in JavaScript.
 
 ![a fun cartoon logo made of glob
 characters](https://github.com/isaacs/node-glob/raw/main/logo/glob.png)
@@ -907,12 +905,14 @@ npm run prof
   Bash pattern expansion semantics, and as fast as possible
   within that constraint, _use this module_.
 - If you are reasonably sure that the patterns you will encounter
-  are relatively simple, and want the fastest glob matcher out
-  there, _use [tinyglobby](http://npm.im/tinyglobby)_.
+  are relatively simple, and are willing to sacrifice some
+  correctness to get a modest speed improvement, _use
+  [tinyglobby](http://npm.im/tinyglobby)_.
 - If you are reasonably sure that the patterns you will encounter
   are relatively simple, and want the convenience of
-  automatically respecting `.gitignore` files, _use
-  [globby](http://npm.im/globby)_.
+  automatically respecting `.gitignore` files, and are willing to
+  sacrifice correctness _and_ take a significant speed hit for
+  those features, _use [globby](http://npm.im/globby)_.
 
 There are some other glob matcher libraries on npm, but these
 three are (in my opinion, as of 2026) the best.
@@ -937,12 +937,6 @@ the async `tinyglobby` takes about 19% less, for the patterns
 where they return the same results. It matches with
 [picomatch](http://npm.im/picomatch), as `fast-glob` does, so its
 results differ from Bash in similar ways (see the list below).
-
-`fast-glob` is a very fast glob implementation. However, there
-are many cases where the choices that `fast-glob` makes in
-pursuit of speed mean that its results differ from the results
-returned by Bash and other sh-like shells, which may be
-surprising.
 
 In the [benchmarks below](#benchmark-results), which walk over
 200k files nested 4 directories deep, the sync `fast-glob` takes
@@ -981,9 +975,10 @@ as possible.
 
 > [!NOTE]
 > Prior versions of `node-glob` are _not_ on this list.
-> Former versions of this module are far too slow for any cases
-> where performance matters at all, and were designed with APIs
-> that are extremely dated by current JavaScript standards.
+> Old versions (prior to v14) of this module are far too slow for
+> any cases where performance matters at all, and were designed
+> with APIs that are extremely dated by current JavaScript
+> standards.
 
 ---
 
