@@ -15,7 +15,9 @@
 #   BENCH_NODE      the version of node in the container
 #   BENCH_NODE_NEXT a second version of node, which only runs the
 #                   fs.glob cases
-# The defaults of the node versions are in bench-docker/Dockerfile.
+#   BENCH_BUN       the version of bun, which only runs the fs.glob
+#                   cases
+# The defaults of the versions are in bench-docker/Dockerfile.
 
 set -e
 cd "$(dirname "$0")/.."
@@ -38,6 +40,7 @@ cp bench-docker/run.sh bench-docker/summary.mjs "$ctx/bench-docker/"
 docker build -q -t glob-bench \
   ${BENCH_NODE:+--build-arg "NODE_VERSION=$BENCH_NODE"} \
   ${BENCH_NODE_NEXT:+--build-arg "NODE_NEXT_VERSION=$BENCH_NODE_NEXT"} \
+  ${BENCH_BUN:+--build-arg "BUN_VERSION=$BENCH_BUN"} \
   -f bench-docker/Dockerfile "$ctx" >&2
 
 docker run --rm \

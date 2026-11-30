@@ -12,9 +12,15 @@ echo $NODE
 echo "node $("$NODE" -v)" >&2
 
 # NODE_NEXT is another node program, to run fs.glob in a second
-# version of node. All of the other cases run in NODE.
+# version of node. All of the other cases run in NODE. The "types"
+# cases have the withFileTypes option.
 if [ -n "$NODE_NEXT" ]; then
   echo "fs.glob also in node $("$NODE_NEXT" -v)" >&2
+fi
+
+# BUN is a bun program, to run fs.glob in bun
+if [ -n "$BUN" ]; then
+  echo "fs.glob also in bun $("$BUN" -v)" >&2
 fi
 
 major () {
@@ -114,12 +120,25 @@ MJS
     const { globSync } = require('fs')
     console.log(globSync([process.argv[2]]).length)
 CJS
+  cat > "$wd"/bench-working-dir/node-fs-glob-sync-types.js <<CJS
+    const { globSync } = require('fs')
+    const o = { withFileTypes: true }
+    console.log(globSync([process.argv[2]], o).length)
+CJS
   for n in "$NODE" $NODE_NEXT; do
     if "$n" -e "require('fs').globSync || process.exit(1)"; then
       printf '%-25s\t' "fs.globSync (v$(major "$n"))"
       t "$n" "$wd/bench-working-dir/node-fs-glob-sync.js" "$p"
+      printf '%-25s\t' "fs.globSync (v$(major "$n")) types"
+      t "$n" "$wd/bench-working-dir/node-fs-glob-sync-types.js" "$p"
     fi
   done
+  if [ -n "$BUN" ]; then
+    echo -n $'fs.globSync (bun)        \t'
+    t "$BUN" "$wd/bench-working-dir/node-fs-glob-sync.js" "$p"
+    echo -n $'fs.globSync (bun) types  \t'
+    t "$BUN" "$wd/bench-working-dir/node-fs-glob-sync-types.js" "$p"
+  fi
 
 #  echo -n $'current globSync cjs    \t'
 #  cat > "$wd/bench-working-dir/sync.cjs" <<CJS
@@ -148,6 +167,14 @@ CJS
   console.log(globSync(process.argv[2]).length)
 MJS
   t "$NODE" "$wd/bench-working-dir/sync.mjs" "$p"
+
+  echo -n $'current globSync types   \t'
+  cat > "$wd/bench-working-dir/sync-types.mjs" <<MJS
+  import {globSync} from '$wd/dist/esm/index.min.js'
+  const o = { withFileTypes: true }
+  console.log(globSync(process.argv[2], o).length)
+MJS
+  t "$NODE" "$wd/bench-working-dir/sync-types.mjs" "$p"
 
   echo -n $'current glob iterateSync \t'
   cat > "$wd/bench-working-dir/iterate-sync.mjs" <<MJS
@@ -190,12 +217,26 @@ MJS
       console.log(er ? 0 : results.length)
     })
 CJS
+  cat > "$wd"/bench-working-dir/node-fs-glob-types.js <<CJS
+    const { glob } = require('fs')
+    glob(process.argv[2], { withFileTypes: true }, (er, results) => {
+      console.log(er ? 0 : results.length)
+    })
+CJS
   for n in "$NODE" $NODE_NEXT; do
     if "$n" -e "require('fs').glob || process.exit(1)"; then
       printf '%-25s\t' "fs.glob (v$(major "$n"))"
       t "$n" "$wd/bench-working-dir/node-fs-glob.js" "$p"
+      printf '%-25s\t' "fs.glob (v$(major "$n")) types"
+      t "$n" "$wd/bench-working-dir/node-fs-glob-types.js" "$p"
     fi
   done
+  if [ -n "$BUN" ]; then
+    echo -n $'fs.glob (bun)            \t'
+    t "$BUN" "$wd/bench-working-dir/node-fs-glob.js" "$p"
+    echo -n $'fs.glob (bun) types      \t'
+    t "$BUN" "$wd/bench-working-dir/node-fs-glob-types.js" "$p"
+  fi
 
 #   echo -n $'glob v8 async            \t'
 #   cat > "$wd/bench-working-dir/glob-8-async.cjs" <<CJS
@@ -212,6 +253,14 @@ CJS
   glob(process.argv[2]).then(files => console.log(files.length))
 MJS
   t "$NODE" "$wd/bench-working-dir/async.mjs" "$p"
+
+  echo -n $'current glob async types \t'
+  cat > "$wd/bench-working-dir/async-types.mjs" <<MJS
+  import { glob } from '$wd/dist/esm/index.min.js'
+  const o = { withFileTypes: true }
+  glob(process.argv[2], o).then(files => console.log(files.length))
+MJS
+  t "$NODE" "$wd/bench-working-dir/async-types.mjs" "$p"
 
   echo -n $'current glob iterate     \t'
   cat > "$wd/bench-working-dir/iterate.mjs" <<MJS
