@@ -934,15 +934,16 @@ All have very nice APIs and are reasonably fast.
 benchmarks. In the [benchmarks below](#benchmark-results), the
 sync `tinyglobby` takes about 6% less time than this module, and
 the async `tinyglobby` takes about 19% less, for the patterns
-where they return the same results. It matches with
-[picomatch](http://npm.im/picomatch), as `fast-glob` does, so its
-results differ from Bash in similar ways (see the list below).
+where they return the same results[1](#fn-webscale). It matches
+with [picomatch](http://npm.im/picomatch), as `fast-glob` does,
+so its results differ from Bash in similar ways (see the list
+below).
 
 In the [benchmarks below](#benchmark-results), which walk over
 200k files nested 4 directories deep, the sync `fast-glob` takes
 about 23% more time than this module, and the async `fast-glob`
 takes about 86% more, for the patterns where they return the same
-results[1](#fn-webscale). There are also some inconsistencies
+results. There are also some inconsistencies
 with Bash matching behavior that this module does not suffer
 from:
 
@@ -983,8 +984,8 @@ as possible.
 ---
 
 <small id="fn-webscale">[1]: In the cases where this module
-returns results and `fast-glob` doesn't, it's even faster, of
-course.</small>
+returns results and `tinyglobby` or `fastglob` doesn't, they're
+considerably faster, of course.</small>
 
 ![lumpy space princess saying 'oh my GLOB'](https://github.com/isaacs/node-glob/raw/main/oh-my-glob.gif)
 
