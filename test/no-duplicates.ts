@@ -27,8 +27,13 @@ const optionSets = [{}, { follow: true }, { dot: true, nodir: true }]
 const dupes = (results: string[]) =>
   results.filter((r, i) => results.indexOf(r) !== i)
 
+// each test does about 2,400 walks, which takes more than the default
+// time limit on a slow machine
+const timeout = 30_000
+
 for (const options of optionSets) {
-  test(`no duplicate results ${JSON.stringify(options)}`, async () => {
+  const name = `no duplicate results ${JSON.stringify(options)}`
+  test(name, { timeout }, async () => {
     const opt = { cwd, ...options }
     for (const [i, p] of patterns.entries()) {
       const sync = globSync(p, opt)
