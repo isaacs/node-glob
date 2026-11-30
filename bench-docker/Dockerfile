@@ -1,8 +1,13 @@
 # The image for `npm run bench:docker`. See bench-docker/bench.sh,
 # which makes the build context.
-# a set version of node, so that results can be compared over time
+# set versions of node, so that results can be compared over time
 ARG NODE_VERSION=26.12.1
+# fs.glob also runs in this version of node
+ARG NODE_NEXT_VERSION=27.0.0-alpha.0.2.0
+FROM node:${NODE_NEXT_VERSION}-bookworm-slim AS next
 FROM node:${NODE_VERSION}-bookworm-slim
+COPY --from=next /usr/local/bin/node /usr/local/bin/node-next
+ENV NODE_NEXT=/usr/local/bin/node-next
 
 # the other implementations that benchmark.sh compares against, in a
 # layer before the glob code so that a rebuild does not install them

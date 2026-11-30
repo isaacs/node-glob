@@ -11,6 +11,16 @@ NODE=${NODE:-$(which node)}
 echo $NODE
 echo "node $("$NODE" -v)" >&2
 
+# NODE_NEXT is another node program, to run fs.glob in a second
+# version of node. All of the other cases run in NODE.
+if [ -n "$NODE_NEXT" ]; then
+  echo "fs.glob also in node $("$NODE_NEXT" -v)" >&2
+fi
+
+major () {
+  "$1" -p 'process.versions.node.split(".")[0]'
+}
+
 mkdir -p "$wd/bench-working-dir/fixture"
 cd "$wd/bench-working-dir"
 cat > "$wd/bench-working-dir/package.json" <<PJ
@@ -100,14 +110,16 @@ MJS
 MJS
   t "$NODE" "$wd/bench-working-dir/tinyglobby-sync.mjs" "$p"
 
-  if "$NODE" -e "require('fs').globSync || process.exit(1)"; then
-    echo -n $'fs.globSync              \t'
-    cat > "$wd"/bench-working-dir/node-fs-glob-sync.js <<CJS
-      const { globSync } = require('fs')
-      console.log(globSync([process.argv[2]]).length)
+  cat > "$wd"/bench-working-dir/node-fs-glob-sync.js <<CJS
+    const { globSync } = require('fs')
+    console.log(globSync([process.argv[2]]).length)
 CJS
-    t "$NODE" "$wd/bench-working-dir/node-fs-glob-sync.js" "$p"
-  fi
+  for n in "$NODE" $NODE_NEXT; do
+    if "$n" -e "require('fs').globSync || process.exit(1)"; then
+      printf '%-25s\t' "fs.globSync (v$(major "$n"))"
+      t "$n" "$wd/bench-working-dir/node-fs-glob-sync.js" "$p"
+    fi
+  done
 
 #  echo -n $'current globSync cjs    \t'
 #  cat > "$wd/bench-working-dir/sync.cjs" <<CJS
@@ -172,16 +184,18 @@ MJS
 MJS
   t "$NODE" "$wd/bench-working-dir/tinyglobby-async.mjs" "$p"
 
-  if "$NODE" -e "require('fs').glob || process.exit(1)"; then
-    echo -n $'fs.glob                  \t'
-    cat > "$wd"/bench-working-dir/node-fs-glob.js <<CJS
-      const { glob } = require('fs')
-      glob(process.argv[2], (er, results) => {
-        console.log(er ? 0 : results.length)
-      })
+  cat > "$wd"/bench-working-dir/node-fs-glob.js <<CJS
+    const { glob } = require('fs')
+    glob(process.argv[2], (er, results) => {
+      console.log(er ? 0 : results.length)
+    })
 CJS
-    t "$NODE" "$wd/bench-working-dir/node-fs-glob.js" "$p"
-  fi
+  for n in "$NODE" $NODE_NEXT; do
+    if "$n" -e "require('fs').glob || process.exit(1)"; then
+      printf '%-25s\t' "fs.glob (v$(major "$n"))"
+      t "$n" "$wd/bench-working-dir/node-fs-glob.js" "$p"
+    fi
+  done
 
 #   echo -n $'glob v8 async            \t'
 #   cat > "$wd/bench-working-dir/glob-8-async.cjs" <<CJS

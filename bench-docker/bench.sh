@@ -12,8 +12,10 @@
 #   BENCH_CPUS=4    the number of CPUs that the container can use
 #   BENCH_MEMORY=8g the memory that the container can use, with no
 #                   swap
-#   BENCH_NODE      the version of node in the container. The default
-#                   is in bench-docker/Dockerfile.
+#   BENCH_NODE      the version of node in the container
+#   BENCH_NODE_NEXT a second version of node, which only runs the
+#                   fs.glob cases
+# The defaults of the node versions are in bench-docker/Dockerfile.
 
 set -e
 cd "$(dirname "$0")/.."
@@ -35,6 +37,7 @@ cp bench-docker/run.sh bench-docker/summary.mjs "$ctx/bench-docker/"
 
 docker build -q -t glob-bench \
   ${BENCH_NODE:+--build-arg "NODE_VERSION=$BENCH_NODE"} \
+  ${BENCH_NODE_NEXT:+--build-arg "NODE_NEXT_VERSION=$BENCH_NODE_NEXT"} \
   -f bench-docker/Dockerfile "$ctx" >&2
 
 docker run --rm \

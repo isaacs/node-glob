@@ -1,6 +1,6 @@
 // Print the median of each result over several runs of benchmark.sh,
 // in the same format, and the total time of each implementation over
-// all of the patterns.
+// all of the patterns, sorted by time.
 //
 // usage: node bench-docker/summary.mjs <output file> ...
 
@@ -60,8 +60,15 @@ for (const [pattern, byName] of results) {
   }
   console.log()
 }
+// the totals, smallest first, with dots from each name to its time
 console.log('--- total of the medians ---')
-for (const [key, t] of totals) {
-  const [sec, name] = key.split('\0')
-  console.log(`${`${name} (${sec})`.padEnd(36)}\t${t.toFixed(3)}s`)
+const rows = [...totals]
+  .sort(([, a], [, b]) => a - b)
+  .map(([key, t]) => {
+    const [sec, name] = key.split('\0')
+    return [`${name} (${sec})`, `${t.toFixed(3)}s`]
+  })
+const width = Math.max(...rows.map(([n, t]) => n.length + t.length)) + 3
+for (const [n, t] of rows) {
+  console.log(`${n} ${'.'.repeat(width - n.length - t.length - 2)} ${t}`)
 }
