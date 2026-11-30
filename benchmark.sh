@@ -19,14 +19,16 @@ cat > "$wd/bench-working-dir/package.json" <<PJ
     "fast-glob": "3",
     "glob7": "npm:glob@7",
     "glob8": "npm:glob@8",
-    "globby": "16"
+    "globby": "16",
+    "tinyglobby": "0.2"
   }
 }
 PJ
 
 if ! [ -d "$wd/bench-working-dir/node_modules/glob7" ] || \
     ! [ -d "$wd/bench-working-dir/node_modules/glob8" ] || \
-    ! [ -d "$wd/bench-working-dir/node_modules/globby" ]; then
+    ! [ -d "$wd/bench-working-dir/node_modules/globby" ] || \
+    ! [ -d "$wd/bench-working-dir/node_modules/tinyglobby" ]; then
   (cd "$wd/bench-working-dir" &>/dev/null; npm i --silent)
 fi
 
@@ -89,6 +91,14 @@ CJS
     console.log(globbySync([process.argv[2]]).length)
 MJS
   t "$NODE" "$wd/bench-working-dir/globby-sync.mjs" "$p"
+
+  echo -n $'tinyglobby sync          \t'
+  cat > "$wd"/bench-working-dir/tinyglobby-sync.mjs <<MJS
+    import { globSync } from "tinyglobby"
+    const o = { expandDirectories: false }
+    console.log(globSync([process.argv[2]], o).length)
+MJS
+  t "$NODE" "$wd/bench-working-dir/tinyglobby-sync.mjs" "$p"
 
   if "$NODE" -e "require('fs').globSync || process.exit(1)"; then
     echo -n $'fs.globSync              \t'
@@ -153,6 +163,14 @@ CJS
     })
 MJS
   t "$NODE" "$wd/bench-working-dir/globby-async.mjs" "$p"
+
+  echo -n $'tinyglobby async         \t'
+  cat > "$wd"/bench-working-dir/tinyglobby-async.mjs <<MJS
+    import { glob } from "tinyglobby"
+    const o = { expandDirectories: false }
+    glob([process.argv[2]], o).then(r => console.log(r.length))
+MJS
+  t "$NODE" "$wd/bench-working-dir/tinyglobby-async.mjs" "$p"
 
   if "$NODE" -e "require('fs').glob || process.exit(1)"; then
     echo -n $'fs.glob                  \t'

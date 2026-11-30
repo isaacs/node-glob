@@ -8,7 +8,8 @@ FROM node:26.12.1-bookworm-slim
 WORKDIR /glob/bench-working-dir
 RUN npm init -y >/dev/null \
   && npm install --no-audit --no-fund --silent \
-    fast-glob@3 glob7@npm:glob@7 glob8@npm:glob@8 globby@16
+    fast-glob@3 glob7@npm:glob@7 glob8@npm:glob@8 globby@16 \
+    tinyglobby@0.2
 
 # the built glob package and its dependencies
 WORKDIR /glob
