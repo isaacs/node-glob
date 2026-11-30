@@ -1404,16 +1404,16 @@ current glob async mjs   	0m0.208s  100000
 current glob iterate     	0m0.225s  100000
 
 --- total of the medians ---
-fast-glob sync (sync)               	7.548s
-globby sync (sync)                  	9.039s
-tinyglobby sync (sync)              	5.472s
-fs.globSync (sync)                  	19.366s
-current globSync mjs (sync)         	6.797s
-current glob iterateSync (sync)     	6.609s
-fast-glob async (async)             	10.642s
-globby async (async)                	12.316s
-tinyglobby async (async)            	4.425s
-fs.glob (async)                     	48.569s
-current glob async mjs (async)      	6.405s
-current glob iterate (async)        	6.544s
+tinyglobby async (async) ........ 4.425s
+tinyglobby sync (sync) .......... 5.472s
+current glob async mjs (async) .. 6.405s
+current glob iterate (async) .... 6.544s
+current glob iterateSync (sync) . 6.609s
+current globSync mjs (sync) ..... 6.797s
+fast-glob sync (sync) ........... 7.548s
+globby sync (sync) .............. 9.039s
+fast-glob async (async) ........ 10.642s
+globby async (async) ........... 12.316s
+fs.globSync (sync) ............. 19.366s
+fs.glob (async) ................ 48.569s
 ```

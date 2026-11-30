@@ -1,7 +1,8 @@
 # The image for `npm run bench:docker`. See bench-docker/bench.sh,
 # which makes the build context.
 # a set version of node, so that results can be compared over time
-FROM node:26.12.1-bookworm-slim
+ARG NODE_VERSION=26.12.1
+FROM node:${NODE_VERSION}-bookworm-slim
 
 # the other implementations that benchmark.sh compares against, in a
 # layer before the glob code so that a rebuild does not install them
