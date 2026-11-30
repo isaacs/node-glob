@@ -1,6 +1,7 @@
 # Stage an npm release when a v* tag is pushed. Nothing reaches the
 # registry until a maintainer approves the staged version on
-# npmjs.com (or with `npm stage approve`), with 2FA.
+# npmjs.com (or with `npm stage approve`), with 2FA. After the stage
+# job passes, a second job creates the GitHub release.
 #
 # Trusted publishing (OIDC) authenticates the job, so no npm token
 # is stored. On npmjs.com, the package's trusted publisher entry
@@ -23,9 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '26'
           registry-url: 'https://registry.npmjs.org'
@@ -46,3 +47,29 @@ jobs:
       - run: npm test --if-present
 
       - run: npm stage publish --access public
+
+  # Create the GitHub release. The notes list the commits since the
+  # previous tag, without the version commit.
+  release:
+    needs: stage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all history and tags, to find the previous tag
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^")"
+          git log --reverse --format='- %s (%h)' \
+            --invert-grep --grep="^${GITHUB_REF_NAME#v}\$" \
+            "$prev..$GITHUB_REF_NAME" > notes.md
+          # A version with a hyphen is a prerelease.
+          pre=
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag $pre \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md
