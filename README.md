@@ -903,10 +903,13 @@ npm run prof
 **tl;dr**
 
 - If you don't need extra features, just speed, and requiring
-  Node 27 isn't a blocker, _use Node 27's `fs.glob`_.
+  Node 27 isn't a blocker, _use Node 27's `fs.glob`_. (I **do
+  not** recommend using `fs.glob` in Node prior to version 27, or
+  in any version of Bun, as of December 2026.)
 - If you want glob matching that is as faithful as possible to
   Bash pattern expansion semantics, and as fast as possible
-  within that constraint, _use this module_.
+  within that constraint, and either need features or platform
+  support that Node 27 cannot offer, _use this module_.
 - If you are reasonably sure that the patterns you will encounter
   are relatively simple, and are willing to sacrifice some
   correctness to get a modest speed improvement, _use
@@ -917,8 +920,7 @@ npm run prof
   sacrifice correctness _and_ take a significant speed hit for
   those features, _use [globby](http://npm.im/globby)_.
 
-There are some other glob matcher libraries on npm, but these
-three are (in my opinion, as of 2026) the best.
+I do not recommend any other glob pattern matchers on npm.
 
 ---
 
@@ -926,21 +928,12 @@ three are (in my opinion, as of 2026) the best.
 
 Every library reflects a set of opinions and priorities in the
 trade-offs it makes. Other than this library, I can personally
-recommend [tinyglobby](http://npm.im/tinyglobby),
-[globby](http://npm.im/globby), and
-[fast-glob](http://npm.im/fast-glob), though they differ in their
+recommend Node's most recent `fs.glob`,
+[tinyglobby](http://npm.im/tinyglobby), and
+[globby](http://npm.im/globby), though they differ in their
 benefits and drawbacks.
 
 All have very nice APIs and are reasonably fast.
-
-`tinyglobby` is the fastest glob library on npm in these
-benchmarks. In the [benchmarks below](#benchmark-results), the
-sync `tinyglobby` takes about 6% less time than this module, and
-the async `tinyglobby` takes about 18% less, for the patterns
-where they return the same results[1](#fn-webscale). It matches
-with [picomatch](http://npm.im/picomatch), as `fast-glob` does,
-so its results differ from Bash in similar ways (see the list
-below).
 
 `fs.glob` and `fs.globSync` in Node.js are slow up to Node.js 26,
 where the sync walk takes almost 3 times as long as this module,
@@ -963,13 +956,23 @@ return the same results as this module for every pattern in the
 benchmarks. `fs.globSync` in Bun takes about 78% more time than
 this module, and `fs.glob` takes about 6 times as long.
 
+`tinyglobby` is very fast. In the [benchmarks
+below](#benchmark-results), the sync `tinyglobby` takes about 6%
+less time than this module, and the async `tinyglobby` takes
+about 18% less, for the patterns where they return the same
+results[1](#fn-webscale). It matches with
+[picomatch](http://npm.im/picomatch), as `fast-glob` does, so its
+results differ from Bash in similar ways (see the list below).
+
 In the [benchmarks below](#benchmark-results), which walk over
 200k files nested 4 directories deep, the sync `fast-glob` takes
 about 22% more time than this module, and the async `fast-glob`
 takes about 90% more, for the patterns where they return the same
-results. There are also some inconsistencies
-with Bash matching behavior that this module does not suffer
-from:
+results.
+
+There are also some inconsistencies with Bash matching behavior
+in `tinyglobby`, `fast-glob`, and `globby`, that this module and
+`fs.glob` do not suffer from:
 
 - `**` only matches files, not directories
 - `..` path portions are not handled unless they appear at the
