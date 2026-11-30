@@ -61,7 +61,7 @@ jobs:
       - name: Run Tests
         run: npm test
         env:
-          UBQ_COVERAGE_CHECK: 'off'
+          UBQ_COVERAGE_CHECK: '0'
 
       - name: Save Coverage
         uses: actions/upload-artifact@v7
