@@ -66,3 +66,22 @@ t.test('braces in root are literal for absolute ignores', t => {
   t.equal(ign.ignored(cwd.resolve('/root8/skip.log')), false)
   t.end()
 })
+
+t.test('braces in root are literal with windowsPathsNoEscape', t => {
+  const cwd = new PathScurryPosix('/root{7,8}').cwd
+  for (const o of [
+    { windowsPathsNoEscape: true },
+    { allowWindowsEscape: false },
+  ]) {
+    const ign = new Ignore(
+      ['/skip.log'],
+      { platform: 'linux', root: '/root{7,8}', ...o },
+      cwd,
+    )
+    t.equal(ign.absolute.length, 1)
+    t.equal(ign.ignored(cwd.resolve('/root{7,8}/skip.log')), true)
+    t.equal(ign.ignored(cwd.resolve('/root7/skip.log')), false)
+    t.equal(ign.ignored(cwd.resolve('/root8/skip.log')), false)
+  }
+  t.end()
+})
