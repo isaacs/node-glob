@@ -94,3 +94,37 @@ test('windowsPathsNoEscape', () => {
   const ign = new Ignore(['C:\\x\\**'], { platform: 'win32' }, cwd)
   assert.equal(ign.ignored(cwd.resolve('C:\\x\\y')), false)
 })
+
+// GHSA-c2rc-mfgr-7g6v
+test('posix, a \\ in the root is a literal character', () => {
+  const cwd = new PathScurryPosix('/a/b').cwd
+  for (const o of [
+    {},
+    { windowsPathsNoEscape: true },
+    { allowWindowsEscape: false },
+  ]) {
+    const ign = new Ignore(
+      ['/x', '/y/**'],
+      { platform: 'linux', root: '/r\\{1,2}/s', ...o },
+      cwd,
+    )
+    const ignored = (p: string) => ign.ignored(cwd.resolve(p))
+    const childrenIgnored = (p: string) =>
+      ign.childrenIgnored(cwd.resolve(p))
+    assert.equal(ignored('/r\\{1,2}/s/x'), true)
+    assert.equal(ignored('/r\\{1,2}/s/y/z'), true)
+    assert.equal(childrenIgnored('/r\\{1,2}/s/y'), true)
+    assert.equal(ignored('/r\\{1,2}/s/z'), false)
+    assert.equal(ignored('/r/{1,2}/s/x'), false)
+    assert.equal(ignored('/r\\1/s/x'), false)
+    assert.equal(ignored('/r/1/s/x'), false)
+  }
+  // the ignore pattern still uses \ as a path separator
+  const ign = new Ignore(
+    ['\\y\\*'],
+    { platform: 'linux', root: '/r\\1', windowsPathsNoEscape: true },
+    cwd,
+  )
+  assert.equal(ign.ignored(cwd.resolve('/r\\1/y/z')), true)
+  assert.equal(ign.ignored(cwd.resolve('/r/1/y/z')), false)
+})
