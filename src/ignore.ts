@@ -83,11 +83,16 @@ export class Ignore implements IgnoreLike {
       nonegate: true,
       windowsPathsNoEscape,
     }
-    const slashRoot = cwd?.resolve(root ?? '/').fullpath() ?? '/'
-    this.slashRoot = escape(
-      slashRoot.replace(/\\/g, '/').replace(/\/$/, ''),
-      { magicalBraces: true, windowsPathsNoEscape },
-    )
+    const fullRoot = cwd?.resolve(root ?? '/').fullpath() ?? '/'
+    // `\` is a path separator on Windows only. On other platforms it
+    // is a normal character in a file name.
+    const slashRoot =
+      platform === 'win32' ? fullRoot.replace(/\\/g, '/') : fullRoot
+    // Escape with `\`, because the `[]` form that
+    // `windowsPathsNoEscape` uses cannot write a literal `\`.
+    this.slashRoot = escape(slashRoot.replace(/\/$/, ''), {
+      magicalBraces: true,
+    })
     for (const ign of ignored) this.add(ign)
   }
 
@@ -124,7 +129,12 @@ export class Ignore implements IgnoreLike {
         p.root() === '/' ?
           `${this.slashRoot}/${p.rest()?.globString() ?? ''}`
         : p.globString()
-      const m = new Minimatch(glob, this.mmopts)
+      // With `windowsPathsNoEscape`, the first parse changed each `\`
+      // path separator to `/`. A `\` in this glob is always an escape.
+      const m = new Minimatch(glob, {
+        ...this.mmopts,
+        windowsPathsNoEscape: false,
+      })
       const children = globParts[globParts.length - 1] === '**'
       const absolute = p.isAbsolute()
       if (absolute) this.absolute.push(m)
