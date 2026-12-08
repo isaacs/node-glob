@@ -5,7 +5,7 @@
     "tag": "v14-legacy"
   },
   "description": "the most correct and second fastest glob implementation in JavaScript",
-  "version": "14.0.8",
+  "version": "14.0.9",
   "type": "module",
   "tshy": {
     "selfLink": false,
