@@ -136,9 +136,14 @@ export class Ignore implements IgnoreLike {
         : p.globString()
       // With `windowsPathsNoEscape`, the first parse changed each `\`
       // path separator to `/`. A `\` in this glob is always an escape.
+      // The first parse expanded the braces, so a `{` that is left
+      // was escaped in the pattern, as in `x\{a,b\}`, and is a
+      // literal character. Expand no braces in this parse, or the
+      // pattern matches `xa` and `xb` in place of `x{a,b}`.
       const m = new Minimatch(glob, {
         ...this.mmopts,
         windowsPathsNoEscape: false,
+        nobrace: true,
       })
       const children = globParts[globParts.length - 1] === '**'
       const absolute = p.isAbsolute()
