@@ -128,3 +128,32 @@ test('posix, a \\ in the root is a literal character', () => {
   assert.equal(ign.ignored(cwd.resolve('/r\\1/y/z')), true)
   assert.equal(ign.ignored(cwd.resolve('/r/1/y/z')), false)
 })
+
+test('escaped braces in an ignore pattern are literal', () => {
+  const cwd = new PathScurryPosix('/a/b').cwd
+  const ign = new Ignore(
+    ['x\\{a,b\\}', 'y\\{1,2\\}/**'],
+    { platform: 'linux' },
+    cwd,
+  )
+  const ignored = (p: string) => ign.ignored(cwd.resolve(p))
+  assert.equal(ignored('x{a,b}'), true)
+  assert.equal(ignored('xa'), false)
+  assert.equal(ignored('xb'), false)
+  assert.equal(ignored('y{1,2}/z'), true)
+  assert.equal(ign.childrenIgnored(cwd.resolve('y{1,2}')), true)
+  assert.equal(ignored('y1/z'), false)
+  // the same, in a pattern rooted at the root option
+  const rooted = new Ignore(
+    ['/x\\{a,b\\}'],
+    { platform: 'linux', root: '/r' },
+    cwd,
+  )
+  assert.equal(rooted.ignored(cwd.resolve('/r/x{a,b}')), true)
+  assert.equal(rooted.ignored(cwd.resolve('/r/xa')), false)
+  // unescaped braces still expand
+  const expanded = new Ignore(['x{a,b}'], { platform: 'linux' }, cwd)
+  assert.equal(expanded.ignored(cwd.resolve('xa')), true)
+  assert.equal(expanded.ignored(cwd.resolve('xb')), true)
+  assert.equal(expanded.ignored(cwd.resolve('x{a,b}')), false)
+})
