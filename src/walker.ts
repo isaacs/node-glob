@@ -213,7 +213,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     // ignore, always set with maxDepth, but it's optional on the
     // GlobOptions type
-    this.maxDepth = opts.maxDepth || Infinity
+    this.maxDepth = opts.maxDepth ?? Infinity
     this.signal = opts.signal
     this.#dedupe = !!opts.realpath || !matchEachPathOnce(patterns)
     // The walk makes the strings for ignoredPath() in the same way as
