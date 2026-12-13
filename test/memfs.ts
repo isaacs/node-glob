@@ -1,6 +1,6 @@
 import { assert, describe, mockImport, test } from 'ubqtest'
 import { fs as memfs, vol } from 'memfs'
-import { glob } from '../dist/esm/index.js'
+import { glob, globSync } from '../dist/esm/index.js'
 
 const skip =
   process.platform === 'win32' && 'this test does not work on windows'
@@ -49,3 +49,10 @@ for (const pattern of patterns) {
     }
   })
 }
+
+test('maxDepth zero at the filesystem root', async () => {
+  setup()
+  const opts = { cwd: '/', platform: 'linux' as const, fs, maxDepth: 0 }
+  assert.deepEqual(await glob('*', opts), [])
+  assert.deepEqual(globSync('*', opts), [])
+})
