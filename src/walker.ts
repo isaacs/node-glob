@@ -61,26 +61,32 @@ export type GWOFileTypesUnset = GlobWalkerOpts & {
   withFileTypes?: undefined
 }
 
-export type Result<O extends GlobWalkerOpts> =
-  O extends GWOFileTypesTrue ? Path
-  : O extends GWOFileTypesFalse ? string
-  : O extends GWOFileTypesUnset ? string
-  : Path | string
+export type Result<O extends GlobWalkerOpts> = O extends GWOFileTypesTrue
+  ? Path
+  : O extends GWOFileTypesFalse
+    ? string
+    : O extends GWOFileTypesUnset
+      ? string
+      : Path | string
 
-export type Matches<O extends GlobWalkerOpts> =
-  O extends GWOFileTypesTrue ? Path[]
-  : O extends GWOFileTypesFalse ? string[]
-  : O extends GWOFileTypesUnset ? string[]
-  : (Path | string)[]
+export type Matches<O extends GlobWalkerOpts> = O extends GWOFileTypesTrue
+  ? Path[]
+  : O extends GWOFileTypesFalse
+    ? string[]
+    : O extends GWOFileTypesUnset
+      ? string[]
+      : (Path | string)[]
 
 const makeIgnore = (
   ignore: string | string[] | IgnoreLike | ReadonlyArray<string>,
   opts: GlobWalkerOpts,
   cwd: Path,
 ): IgnoreLike =>
-  typeof ignore === 'string' ? new Ignore([ignore], opts, cwd)
-  : Array.isArray(ignore) ? new Ignore(ignore, opts, cwd)
-  : (ignore as IgnoreLike)
+  typeof ignore === 'string'
+    ? new Ignore([ignore], opts, cwd)
+    : Array.isArray(ignore)
+      ? new Ignore(ignore, opts, cwd)
+      : (ignore as IgnoreLike)
 
 // True if a walk of the patterns does not have to keep the paths that
 // it has seen, because it adds each Path no more than one time.
@@ -238,8 +244,8 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // from the directory prefix, which is faster than Path#relative().
   #isIgnored(path: Path): boolean {
     const ignore = this.#ignoreStrings
-    return ignore ?
-        ignore.ignoredPath(
+    return ignore
+      ? ignore.ignoredPath(
           ignore.relative.length ? this.#relative(path) : '',
           ignore.absolute.length ? path.fullpath() : '',
         )
@@ -278,18 +284,16 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   }
 
   matchCheckTest(e: Path | undefined, ifDir: boolean): Path | undefined {
-    return (
-        e &&
-          (this.maxDepth === Infinity || e.depth() <= this.maxDepth) &&
-          (!ifDir || e.canReaddir()) &&
-          (!this.opts.nodir || !e.isDirectory()) &&
-          (!this.opts.nodir ||
-            !this.opts.follow ||
-            !e.isSymbolicLink() ||
-            !e.realpathCached()?.isDirectory()) &&
-          !this.#isIgnored(e)
-      ) ?
-        e
+    return e &&
+      (this.maxDepth === Infinity || e.depth() <= this.maxDepth) &&
+      (!ifDir || e.canReaddir()) &&
+      (!this.opts.nodir || !e.isDirectory()) &&
+      (!this.opts.nodir ||
+        !this.opts.follow ||
+        !e.isSymbolicLink() ||
+        !e.realpathCached()?.isDirectory()) &&
+      !this.#isIgnored(e)
+      ? e
       : undefined
   }
 
@@ -346,9 +350,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     } else {
       const rel = this.#relative(e)
       const pre =
-        this.opts.dotRelative && !rel.startsWith(`..${this.#sep}`) ?
-          `.${this.#sep}`
-        : ''
+        this.opts.dotRelative && !rel.startsWith(`..${this.#sep}`)
+          ? `.${this.#sep}`
+          : ''
       matches.push(!rel ? `.${mark}` : pre + rel + mark)
     }
   }
@@ -359,11 +363,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   #relative(e: Path): string {
     const p = e.parent
     const pre = p && this.#relativePrefix(p)
-    return (
-      pre !== undefined ? pre + e.name
-      : this.opts.posix ? e.relativePosix()
-      : e.relative()
-    )
+    return pre !== undefined
+      ? pre + e.name
+      : this.opts.posix
+        ? e.relativePosix()
+        : e.relative()
   }
 
   // The string to put before the name of an entry of p, to make the
@@ -378,9 +382,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       // directory above it, so those are not made from their parent.
       // Their parent is a root, or has a relative path of `..` parts.
       this.#relPrefix =
-        !p.parent || pv.endsWith('..') ? undefined
-        : pv ? pv + (posix ? '/' : p.sep)
-        : ''
+        !p.parent || pv.endsWith('..')
+          ? undefined
+          : pv
+            ? pv + (posix ? '/' : p.sep)
+            : ''
     }
     return this.#relPrefix
   }
@@ -408,9 +414,8 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (abs || ignore?.absolute.length) {
       if (dir !== this.#absParent) {
         this.#absParent = dir
-        this.#absPrefix =
-          opts.posix ?
-            dir.fullpathPosix() + (dir.parent ? '/' : '')
+        this.#absPrefix = opts.posix
+          ? dir.fullpathPosix() + (dir.parent ? '/' : '')
           : dir.fullpath() + (dir.parent ? dir.sep : '')
       }
       full = this.#absPrefix + entries.name(i)
@@ -427,9 +432,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       return true
     }
     const dot =
-      opts.dotRelative && !rel.startsWith(`..${this.#sep}`) ?
-        `.${this.#sep}`
-      : ''
+      opts.dotRelative && !rel.startsWith(`..${this.#sep}`)
+        ? `.${this.#sep}`
+        : ''
     this.matches.push((dot + rel + mark) as Result<O>)
     return true
   }

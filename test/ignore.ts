@@ -355,9 +355,10 @@ const cases: Case[] = [
 for (const c of cases) {
   const [pattern, ignore, ex, optCwd] = c
   const expect = (
-    process.platform === 'win32' ?
-      ex.filter(e => !/\bsymlink\b/.test(e))
-    : ex).sort()
+    process.platform === 'win32'
+      ? ex.filter(e => !/\bsymlink\b/.test(e))
+      : ex
+  ).sort()
   expect.sort()
   const base: GlobOptions =
     (typeof optCwd === 'string' ? { cwd: optCwd } : optCwd) || {}

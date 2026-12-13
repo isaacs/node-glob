@@ -31,9 +31,9 @@ const expect = j([
   'abcfed/g/h',
   'abcdef/g',
   'abcdef/g/h',
-  ...(process.platform !== 'win32' ?
-    ['symlink', 'symlink/a', 'symlink/a/b', 'symlink/a/b/c']
-  : []),
+  ...(process.platform !== 'win32'
+    ? ['symlink', 'symlink/a', 'symlink/a/b', 'symlink/a/b/c']
+    : []),
 ])
 
 test('iterate', async () => {

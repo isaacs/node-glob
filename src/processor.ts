@@ -230,9 +230,9 @@ export class Processor {
       // start absolute patterns at root
       if (root) {
         t = t.resolve(
-          root === '/' && this.opts.root !== undefined ?
-            this.opts.root
-          : root,
+          root === '/' && this.opts.root !== undefined
+            ? this.opts.root
+            : root,
         )
         const rest = pattern.rest()
         if (!rest) {

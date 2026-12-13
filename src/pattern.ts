@@ -153,11 +153,11 @@ export class Pattern {
   globString(): string {
     return (this.#globString =
       this.#globString ||
-      (this.#index === 0 ?
-        this.isAbsolute() ?
-          this.#globList[0] + this.#globList.slice(1).join('/')
-        : this.#globList.join('/')
-      : this.#globList.slice(this.#index).join('/')))
+      (this.#index === 0
+        ? this.isAbsolute()
+          ? this.#globList[0] + this.#globList.slice(1).join('/')
+          : this.#globList.join('/')
+        : this.#globList.slice(this.#index).join('/')))
   }
 
   /**
@@ -200,8 +200,8 @@ export class Pattern {
     const pl = this.#patternList
     // the host and share, after //?/UNC/ in a long UNC path
     const h = this.#isLongUNC() ? 4 : 2
-    return this.#isUNC !== undefined ?
-        this.#isUNC
+    return this.#isUNC !== undefined
+      ? this.#isUNC
       : (this.#isUNC =
           this.#platform === 'win32' &&
           this.#index === 0 &&
@@ -223,8 +223,8 @@ export class Pattern {
    */
   isDrive(): boolean {
     const pl = this.#patternList
-    return this.#isDrive !== undefined ?
-        this.#isDrive
+    return this.#isDrive !== undefined
+      ? this.#isDrive
       : (this.#isDrive =
           this.#platform === 'win32' &&
           this.#index === 0 &&
@@ -241,8 +241,8 @@ export class Pattern {
    */
   isAbsolute(): boolean {
     const pl = this.#patternList
-    return this.#isAbsolute !== undefined ?
-        this.#isAbsolute
+    return this.#isAbsolute !== undefined
+      ? this.#isAbsolute
       : (this.#isAbsolute =
           (pl[0] === '' && pl.length > 1) ||
           this.isDrive() ||
@@ -254,10 +254,8 @@ export class Pattern {
    */
   root(): string {
     const p = this.#patternList[0]
-    return (
-        typeof p === 'string' && this.isAbsolute() && this.#index === 0
-      ) ?
-        p
+    return typeof p === 'string' && this.isAbsolute() && this.#index === 0
+      ? p
       : ''
   }
 

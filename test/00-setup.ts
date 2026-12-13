@@ -159,8 +159,8 @@ export const bashResults:{ [path: string]: string[] } = ${JSON.stringify(
       .sort(alphasort)
       .map(function (f) {
         // de-windows
-        return process.platform !== 'win32' ?
-            f
+        return process.platform !== 'win32'
+          ? f
           : f.replace(/^[a-zA-Z]:\\\\/, '/').replace(/\\/g, '/')
       })
   }

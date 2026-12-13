@@ -16,13 +16,11 @@ export interface IgnoreLike {
 }
 
 const defaultPlatform: NodeJS.Platform =
-  (
-    typeof process === 'object' &&
-    process &&
-    typeof process.platform === 'string'
-  ) ?
-    process.platform
-  : 'linux'
+  typeof process === 'object' &&
+  process &&
+  typeof process.platform === 'string'
+    ? process.platform
+    : 'linux'
 
 /**
  * Class used to process ignored patterns
@@ -131,9 +129,9 @@ export class Ignore implements IgnoreLike {
       }
       const p = new Pattern(parsed, globParts, 0, this.platform)
       const glob =
-        p.root() === '/' ?
-          `${this.slashRoot}/${p.rest()?.globString() ?? ''}`
-        : p.globString()
+        p.root() === '/'
+          ? `${this.slashRoot}/${p.rest()?.globString() ?? ''}`
+          : p.globString()
       // With `windowsPathsNoEscape`, the first parse changed each `\`
       // path separator to `/`. A `\` in this glob is always an escape.
       const m = new Minimatch(glob, {
