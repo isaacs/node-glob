@@ -3,6 +3,7 @@
     "types": [
       "node"
     ],
+    "erasableSyntaxOnly": true,
     "rootDir": "./",
     "declaration": true,
     "declarationMap": true,
