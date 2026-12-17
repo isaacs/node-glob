@@ -30,6 +30,7 @@
     "/.tshy",
     "/docs",
     "/.ubq",
-    "/.oxlint.json"
+    "/.oxlint.json",
+    "/ubq-snapshots"
   ]
 }

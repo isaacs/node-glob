@@ -191,7 +191,9 @@
   "ignorePatterns": [
     "**/fixtures/**",
     "**/.tap/**",
+    "**/.ubq/**",
     "**/docs/**",
-    "**/tap-snapshots/**"
+    "**/tap-snapshots/**",
+    "**/ubq-snapshots/**"
   ]
 }
