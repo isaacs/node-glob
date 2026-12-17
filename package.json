@@ -91,7 +91,7 @@
     "oxlint-tsgolint": "^7.0.2005",
     "rimraf": "^6.1.5",
     "rolldown": "^1.5.1",
-    "tshy": "^4.3.0",
+    "tshy": "^5.0.2",
     "typedoc": "^0.28.20",
     "ubqtest": "^1.9.0"
   },
