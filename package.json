@@ -58,9 +58,8 @@
   "scripts": {
     "preversion": "npm test",
     "postversion": "git push origin --follow-tags",
-    "prepare": "tshy && bash scripts/build.sh",
-    "pretest": "npm run prepare",
-    "presnap": "npm run prepare",
+    "build": "tshy && rolldown -c",
+    "prepare": "npm run build",
     "test": "ubq",
     "snap": "ubq --update",
     "posttest": "npm run lint",
@@ -85,13 +84,13 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "esbuild": "^0.28.2",
     "memfs": "^4.80.0",
     "mkdirp": "^3.0.1",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2005",
     "rimraf": "^6.1.5",
+    "rolldown": "^1.5.1",
     "tshy": "^4.3.0",
     "typedoc": "^0.28.20",
     "ubqtest": "^1.9.0"
@@ -104,7 +103,6 @@
     "node": "20 || >=22"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true,
     "file:../../../../developer/isaacs/minimatch": true,
     "minimatch": true,
     "file:../../path-scurry": true,
