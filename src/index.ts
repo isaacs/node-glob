@@ -58,8 +58,8 @@ export function globSync(
 /**
  * Perform an asynchronous glob search for the pattern(s) specified. Returns
  * [Path](https://isaacs.github.io/path-scurry/classes/PathBase) objects if the
- * {@link withFileTypes} option is set to `true`. See {@link GlobOptions} for
- * full option descriptions.
+ * {@link GlobOptions.withFileTypes | withFileTypes} option is set to `true`.
+ * See {@link GlobOptions} for full option descriptions.
  */
 async function glob_(
   pattern: string | string[],

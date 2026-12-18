@@ -4,5 +4,17 @@
   "navigationLinks": {
     "GitHub": "https://github.com/isaacs/node-glob",
     "isaacs projects": "https://isaacs.github.io/"
+  },
+  "externalSymbolLinkMappings": {
+    "minimatch": {
+      "MinimatchOptions.magicalBraces": "https://isaacs.github.io/minimatch/interfaces/MinimatchOptions.html#magicalbraces",
+      "MinimatchOptions.windowsPathsNoEscape": "https://isaacs.github.io/minimatch/interfaces/MinimatchOptions.html#windowspathsnoescape"
+    },
+    "path-scurry": {
+      "PathBase": "https://isaacs.github.io/path-scurry/classes/PathBase.html",
+      "PathBase.fullpath": "https://isaacs.github.io/path-scurry/classes/PathBase.html#fullpath",
+      "PathPosix": "https://isaacs.github.io/path-scurry/classes/PathPosix.html",
+      "PathWin32": "https://isaacs.github.io/path-scurry/classes/PathWin32.html"
+    }
   }
 }

@@ -1,6 +1,6 @@
 /**
- * Single-use utility class to provide functionality to the {@link Glob}
- * methods.
+ * Single-use utility class to provide functionality to the
+ * {@link glob!Glob | Glob} methods.
  *
  * @module
  */

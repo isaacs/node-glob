@@ -120,7 +120,7 @@ export interface GlobOptions {
    * Treat brace expansion like `{a,b}` as a "magic" pattern. Has no
    * effect if {@link nobrace} is set.
    *
-   * Only has effect on the {@link hasMagic} function.
+   * Only has effect on the {@link has-magic!hasMagic | hasMagic} function.
    */
   magicalBraces?: boolean
 

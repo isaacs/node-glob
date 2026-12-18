@@ -341,9 +341,9 @@ share the previously loaded cache.
   will always match dot files.
 
 - `magicalBraces` Treat brace expansion like `{a,b}` as a "magic"
-  pattern. Has no effect if {@link nobrace} is set.
+  pattern. Has no effect if `nobrace` is set.
 
-  Only has effect on the {@link hasMagic} function, no effect on
+  Only has effect on the `hasMagic` function, no effect on
   glob pattern matching itself.
 
 - `dotRelative` Prepend all relative path strings with `./` (or
