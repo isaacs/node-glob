@@ -72,11 +72,11 @@
     "benchclean": "node benchclean.cjs"
   },
   "dependencies": {
-    "minimatch": "^11.0.17",
+    "minimatch": "^11.0.18",
     "path-scurry": "^4.1.4"
   },
   "devDependencies": {
-    "@isaacs/typedoc": "^0.0.0-0",
+    "@isaacs/typedoc": "^1.0.3",
     "@types/node": "^26.6.12",
     "memfs": "^4.80.0",
     "mkdirp": "^3.0.1",
