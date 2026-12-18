@@ -95,7 +95,7 @@
     "tshy": "^5.0.2",
     "typedoc": "^0.28.20",
     "typescript-7": "npm:typescript@^7.1.2",
-    "ubqtest": "^1.9.0"
+    "ubqtest": "^1.10.1"
   },
   "license": "BlueOak-1.0.0",
   "funding": {
