@@ -228,7 +228,6 @@ export class Pattern {
       : (this.#isDrive =
           this.#platform === 'win32' &&
           this.#index === 0 &&
-          this.length > 1 &&
           typeof pl[0] === 'string' &&
           /^[a-z]:$/i.test(pl[0]))
   }
