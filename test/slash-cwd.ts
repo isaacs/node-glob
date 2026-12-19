@@ -2,8 +2,8 @@
 // don't match files when using a different cwd.
 import { assert, test } from 'ubqtest'
 import { fileURLToPath } from 'url'
-import type { GlobOptions } from '../dist/esm/index.js'
-import { glob } from '../dist/esm/index.js'
+import type { GlobOptions } from '../src/index.js'
+import { glob } from '../src/index.js'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const pattern = '../{*.md,test}/'

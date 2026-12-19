@@ -2,7 +2,7 @@ import { assert, test, testdir } from 'ubqtest'
 import './00-setup.js'
 import { symlinkSync } from 'fs'
 import { fileURLToPath } from 'url'
-import { Glob, glob } from '../dist/esm/index.js'
+import { Glob, glob } from '../src/index.js'
 
 const skip = process.platform === 'win32' && 'skip on windows'
 

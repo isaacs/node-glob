@@ -5,8 +5,8 @@ import { sep } from 'path'
 import { assert, cleanup, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import type { GlobOptions } from '../dist/esm/index.js'
-import { glob } from '../dist/esm/index.js'
+import type { GlobOptions } from '../src/index.js'
+import { glob } from '../src/index.js'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const alphasort = (a: string, b: string) => a.localeCompare(b, 'en')

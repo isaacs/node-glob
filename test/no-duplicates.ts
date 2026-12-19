@@ -2,7 +2,7 @@ import { resolve } from 'path'
 import { assert, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import { glob, globSync } from '../dist/esm/index.js'
+import { glob, globSync } from '../src/index.js'
 
 // The walk does not keep the paths that it has seen when the patterns
 // can not match the same path two times, so test that many kinds of

@@ -1,5 +1,5 @@
 import { assert, test } from 'ubqtest'
-import { glob } from '../dist/esm/index.js'
+import { glob } from '../src/index.js'
 
 // Patterns that cannot match anything
 const patterns = [

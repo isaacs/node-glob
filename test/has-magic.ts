@@ -1,6 +1,6 @@
 import { assert, test } from 'ubqtest'
 import { fileURLToPath } from 'url'
-import { glob } from '../dist/esm/index.js'
+import { glob } from '../src/index.js'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 

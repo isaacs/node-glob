@@ -9,7 +9,7 @@ import {
   globIterate,
   globIterateSync,
   globSync,
-} from '../dist/esm/index.js'
+} from '../src/index.js'
 
 const j = (a: string[]) =>
   a

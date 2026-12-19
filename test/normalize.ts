@@ -1,5 +1,5 @@
 import { assert, test, testdir } from 'ubqtest'
-import { glob, globSync } from '../dist/esm/index.js'
+import { glob, globSync } from '../src/index.js'
 
 // é as one code point, and as e and a combining accent
 const nfc = 'é'

@@ -1,7 +1,7 @@
 import { assert, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import { Glob } from '../dist/esm/index.js'
+import { Glob } from '../src/index.js'
 const cwd = fileURLToPath(
   new URL('./fixtures/does-not-exist', import.meta.url),
 )

@@ -1,8 +1,8 @@
 import { GLOBSTAR, Minimatch } from 'minimatch'
 import { assert, test } from 'ubqtest'
-import type { MMPattern } from '../dist/esm/pattern.js'
-import { Pattern } from '../dist/esm/pattern.js'
-import { Glob } from '../dist/esm/index.js'
+import type { MMPattern } from '../src/pattern.js'
+import { Pattern } from '../src/pattern.js'
+import { Glob } from '../src/index.js'
 import { inspect } from 'node:util'
 
 test('Pattern objects of a Glob', () => {

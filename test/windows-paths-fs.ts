@@ -2,7 +2,7 @@
 // when found in patterns and paths containing glob magic.
 
 import { assert, describe, stub, test, testdir } from 'ubqtest'
-import { glob } from '../dist/esm/index.js'
+import { glob } from '../src/index.js'
 
 const dir = testdir({
   // treat escapes as path separators

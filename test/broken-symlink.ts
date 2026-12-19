@@ -1,8 +1,8 @@
 import { symlinkSync } from 'fs'
 import { relative } from 'path'
 import { assert, describe, test, testdir } from 'ubqtest'
-import { glob } from '../dist/esm/index.js'
-import type { GlobOptionsWithFileTypesUnset } from '../dist/esm/glob.js'
+import { glob } from '../src/index.js'
+import type { GlobOptionsWithFileTypesUnset } from '../src/glob.js'
 
 const skip = process.platform === 'win32' && 'skip on windows'
 

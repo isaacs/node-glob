@@ -1,7 +1,7 @@
 // https://github.com/isaacs/node-glob/issues/547
 import { assert, test, testdir } from 'ubqtest'
 
-import { globSync } from '../dist/esm/index.js'
+import { globSync } from '../src/index.js'
 import { statSync } from 'node:fs'
 
 test('progra~1 matches program files', ({ skip }) => {

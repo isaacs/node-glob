@@ -3,8 +3,8 @@ import * as fsp from 'fs/promises'
 import { resolve } from 'path'
 import { assert, cleanup, describe, mockImport, test } from 'ubqtest'
 import './00-setup.js'
-import { Glob, glob } from '../dist/esm/index.js'
-import type { GlobOptionsWithFileTypesUnset } from '../dist/esm/glob.js'
+import { Glob, glob } from '../src/index.js'
+import type { GlobOptionsWithFileTypesUnset } from '../src/glob.js'
 import { fileURLToPath } from 'url'
 
 const alphasort = (a: string, b: string) => a.localeCompare(b, 'en')
@@ -95,7 +95,7 @@ const skip = process.platform === 'win32' && 'skip on windows'
       ],
     )
     const { glob } = await mockImport(
-      () => import('../dist/esm/index.js'),
+      () => import('../src/index.js'),
       [[() => import('path-scurry'), scurry]],
     )
     return glob

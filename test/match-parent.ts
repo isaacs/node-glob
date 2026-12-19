@@ -1,6 +1,6 @@
 import { assert, test } from 'ubqtest'
 import { PathScurry } from 'path-scurry'
-import { Glob } from '../dist/esm/index.js'
+import { Glob } from '../src/index.js'
 
 const scurry = new PathScurry()
 test('/', () => {

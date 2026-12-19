@@ -1,4 +1,4 @@
-import { Glob } from '../dist/esm/index.js'
+import { Glob } from '../src/index.js'
 import { assert, test } from 'ubqtest'
 test('absolute and withFileTypes together throw', () => {
   assert.throws(() => {

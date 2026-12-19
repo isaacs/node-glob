@@ -5,7 +5,7 @@
 import { resolve } from 'path'
 import { PathScurry, PathScurryPosix, PathScurryWin32 } from 'path-scurry'
 import { assert, test, testdir } from 'ubqtest'
-import { glob, globSync, Ignore } from '../dist/esm/index.js'
+import { glob, globSync, Ignore } from '../src/index.js'
 
 test('windows, rooted at the drive of the cwd', () => {
   const cwd = new PathScurryWin32('C:\\a\\b').cwd

@@ -1,6 +1,6 @@
 import { resolve, sep } from 'path'
 import { assert, describe, test, testdir } from 'ubqtest'
-import { Glob } from '../dist/esm/index.js'
+import { Glob } from '../src/index.js'
 
 const alphasort = (a: string, b: string) => a.localeCompare(b, 'en')
 const j = (a: string[]) =>

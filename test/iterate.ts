@@ -3,8 +3,8 @@ import type { Path } from 'path-scurry'
 import { assert, describe, test, testdir } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import { Glob, globIterate, globIterateSync } from '../dist/esm/index.js'
-import { glob, globSync } from '../dist/esm/index.js'
+import { Glob, globIterate, globIterateSync } from '../src/index.js'
+import { glob, globSync } from '../src/index.js'
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const cwd = resolve(__dirname, 'fixtures/a')
 const j = (a: string[]) => a.map(a => a.split('/').join(sep))

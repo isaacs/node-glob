@@ -4,7 +4,7 @@ import { resolve } from 'path'
 import { assert, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import { glob } from '../dist/esm/index.js'
+import { glob } from '../src/index.js'
 import { bashResults } from './bash-results.js'
 const globs = Object.keys(bashResults)
 

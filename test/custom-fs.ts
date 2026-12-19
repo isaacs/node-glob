@@ -1,5 +1,5 @@
 import { assert, test, testdir } from 'ubqtest'
-import { globSync } from '../dist/esm/index.js'
+import { globSync } from '../src/index.js'
 
 // just a rudimentary test, since PathScurry tests it more anyway
 import { readdirSync } from 'fs'

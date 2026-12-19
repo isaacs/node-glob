@@ -2,7 +2,7 @@ import { resolve } from 'path'
 import { assert, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import { glob, globSync } from '../dist/esm/index.js'
+import { glob, globSync } from '../src/index.js'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 

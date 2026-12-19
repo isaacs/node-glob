@@ -1,6 +1,6 @@
 import { assert, cleanup, test } from 'ubqtest'
 import './00-setup.js'
-import { glob } from '../dist/esm/index.js'
+import { glob } from '../src/index.js'
 import { sep } from 'path'
 import { fileURLToPath } from 'url'
 

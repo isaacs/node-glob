@@ -1,5 +1,5 @@
 import { assert, cleanup, test } from 'ubqtest'
-import { Glob } from '../dist/esm/index.js'
+import { Glob } from '../src/index.js'
 
 const platforms = ['win32', 'posix']
 const originalPlatform = Object.getOwnPropertyDescriptor(

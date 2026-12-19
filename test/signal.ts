@@ -10,7 +10,7 @@ import {
   globIterate,
   globIterateSync,
   globSync,
-} from '../dist/esm/index.js'
+} from '../src/index.js'
 
 const mocks = (ac: AbortController) => ({
   fs: {
@@ -57,7 +57,7 @@ test('mid-abort sync walk', async () => {
     [[() => import('fs'), mocks(ac).fs]],
   )
   const { globSync } = await mockImport(
-    () => import('../dist/esm/index.js'),
+    () => import('../src/index.js'),
     [[() => import('path-scurry'), scurry]],
   )
   assert.throws(() => globSync('./**', { cwd, signal: ac.signal }), Error)

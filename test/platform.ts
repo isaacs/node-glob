@@ -10,9 +10,9 @@ import {
 } from 'path-scurry'
 import { fileURLToPath } from 'url'
 import { Minimatch } from 'minimatch'
-import { Glob } from '../dist/esm/index.js'
-import { Pattern } from '../dist/esm/pattern.js'
-import { GlobWalker } from '../dist/esm/walker.js'
+import { Glob } from '../src/index.js'
+import { Pattern } from '../src/pattern.js'
+import { GlobWalker } from '../src/walker.js'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
@@ -32,12 +32,12 @@ test('default linux when not found', async () => {
     configurable: true,
   })
   const { Glob } = (await mockImport(
-    () => import('../dist/esm/index.js'),
+    () => import('../src/index.js'),
     [
-      [() => import('../dist/esm/glob.js'), {}],
-      [() => import('../dist/esm/ignore.js'), {}],
+      [() => import('../src/glob.js'), {}],
+      [() => import('../src/ignore.js'), {}],
     ],
-  )) as typeof import('../dist/esm/index.js')
+  )) as typeof import('../src/index.js')
   const g = new Glob('.', {})
   assert.equal(g.platform, 'linux')
 })

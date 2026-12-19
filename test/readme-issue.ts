@@ -1,5 +1,5 @@
 import { assert, test, testdir } from 'ubqtest'
-import { glob } from '../dist/esm/index.js'
+import { glob } from '../src/index.js'
 
 const dir = testdir({
   'package.json': '{}',

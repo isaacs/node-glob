@@ -1,6 +1,6 @@
 import { assert, test } from 'ubqtest'
 import { pathToFileURL } from 'url'
-import { Glob } from '../dist/esm/index.js'
+import { Glob } from '../src/index.js'
 
 test('can use file url as cwd option', () => {
   const fileURL = pathToFileURL(process.cwd())

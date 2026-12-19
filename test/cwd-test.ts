@@ -2,7 +2,7 @@ import { resolve, sep } from 'path'
 import { assert, cleanup, describe, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import { glob } from '../dist/esm/index.js'
+import { glob } from '../src/index.js'
 const j = (a: string[]) => a.map(s => s.split('/').join(sep))
 
 const origCwd = process.cwd()

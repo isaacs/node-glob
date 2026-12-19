@@ -3,8 +3,8 @@ import type { Path } from 'path-scurry'
 import { assert, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import type { IgnoreLike } from '../dist/esm/index.js'
-import { glob, globSync } from '../dist/esm/index.js'
+import type { IgnoreLike } from '../src/index.js'
+import { glob, globSync } from '../src/index.js'
 
 const cwd = fileURLToPath(new URL('./fixtures', import.meta.url))
 

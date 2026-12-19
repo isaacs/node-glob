@@ -1,6 +1,6 @@
 import { assert, test } from 'ubqtest'
 import './00-setup.js'
-import { unescape, escape, hasMagic } from '../dist/esm/index.js'
+import { unescape, escape, hasMagic } from '../src/index.js'
 import { bashResults } from './bash-results.js'
 
 test('escape and unescape of the bash patterns', () => {

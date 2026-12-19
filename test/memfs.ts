@@ -1,6 +1,6 @@
 import { assert, describe, mockImport, test } from 'ubqtest'
 import { fs as memfs, vol } from 'memfs'
-import { glob, globSync } from '../dist/esm/index.js'
+import { glob, globSync } from '../src/index.js'
 
 const skip =
   process.platform === 'win32' && 'this test does not work on windows'
@@ -21,7 +21,7 @@ const mockGlob = async () => {
     ],
   )
   return mockImport(
-    () => import('../dist/esm/index.js'),
+    () => import('../src/index.js'),
     [[() => import('path-scurry'), scurry]],
   )
 }

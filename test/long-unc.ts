@@ -3,7 +3,7 @@
 import * as fs from 'fs'
 import { PathScurryWin32 } from 'path-scurry'
 import { assert, test, testdir } from 'ubqtest'
-import { glob, globSync } from '../dist/esm/index.js'
+import { glob, globSync } from '../src/index.js'
 
 const dir = testdir({
   a: { x: '', y: '' },

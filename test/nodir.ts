@@ -2,8 +2,8 @@ import { resolve, sep } from 'path'
 import { assert, test } from 'ubqtest'
 import './00-setup.js'
 import { fileURLToPath } from 'url'
-import type { GlobOptions } from '../dist/esm/index.js'
-import { glob } from '../dist/esm/index.js'
+import type { GlobOptions } from '../src/index.js'
+import { glob } from '../src/index.js'
 
 process.chdir(fileURLToPath(new URL('./fixtures', import.meta.url)))
 

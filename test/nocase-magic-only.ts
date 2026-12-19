@@ -1,5 +1,5 @@
 import { assert, test } from 'ubqtest'
-import { Glob } from '../dist/esm/index.js'
+import { Glob } from '../src/index.js'
 
 test('nocase makes a Matcher only on a case-sensitive platform', () => {
   const darwin = new Glob('x', { nocase: true, platform: 'darwin' })
