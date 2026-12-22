@@ -81,19 +81,19 @@
     "benchclean": "node benchclean.cjs"
   },
   "dependencies": {
-    "minimatch": "^11.0.19",
-    "path-scurry": "^4.1.4"
+    "minimatch": "^11.0.22",
+    "path-scurry": "^4.1.5"
   },
   "devDependencies": {
     "@isaacs/typedoc": "^1.0.3",
     "@types/node": "^26.6.12",
     "memfs": "^4.80.0",
     "mkdirp": "^3.0.1",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
-    "rimraf": "^6.1.5",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "rimraf": "^6.1.6",
     "tshy": "^5.1.0",
-    "ubqtest": "^1.10.1"
+    "ubqtest": "^1.11.0"
   },
   "license": "BlueOak-1.0.0",
   "funding": {
