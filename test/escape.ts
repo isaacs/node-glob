@@ -24,3 +24,26 @@ test('escape and unescape of the bash patterns', () => {
     assert.equal(uw, pattern, 'unescaped windows pattern returned')
   }
 })
+
+test('escape escapes braces, which glob expands by default', () => {
+  // without this, escape('{a,b}') is '{a,b}', which glob expands to
+  // match 'a' and 'b' instead of the literal string
+  assert.equal(escape('{a,b}'), '\\{a,b\\}')
+  assert.equal(escape('x{a,b}y'), 'x\\{a,b\\}y')
+  assert.equal(
+    escape('{a,b}', { windowsPathsNoEscape: true }),
+    '[{]a,b[}]',
+  )
+  assert.equal(unescape(escape('{a,b}')), '{a,b}')
+  assert.equal(
+    unescape(escape('{a,b}', { windowsPathsNoEscape: true }), {
+      windowsPathsNoEscape: true,
+    }),
+    '{a,b}',
+  )
+  // braces are not magic when they are not expanded, or when the
+  // caller explicitly opts out of treating them as magic
+  assert.equal(escape('{a,b}', { nobrace: true }), '{a,b}')
+  assert.equal(escape('{a,b}', { magicalBraces: false }), '{a,b}')
+  assert.equal(escape('{a,b}', { magicalBraces: true }), '\\{a,b\\}')
+})
