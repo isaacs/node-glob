@@ -1,4 +1,4 @@
-import { escape, unescape } from 'minimatch'
+import { escape as minimatchEscape, unescape } from 'minimatch'
 import type { Path } from 'path-scurry'
 import type {
   GlobOptions,
@@ -9,7 +9,24 @@ import type {
 import { Glob } from './glob.js'
 import { hasMagic } from './has-magic.js'
 
-export { escape, unescape } from 'minimatch'
+export { unescape } from 'minimatch'
+
+/**
+ * Escape all magic characters in a glob pattern, so that it will
+ * only ever match literal strings.
+ *
+ * Braces are escaped as well, because glob expands `{a,b}` brace
+ * sets by default, so an unescaped `{a,b}` would match `a` and `b`
+ * rather than the literal string. They are left alone only when
+ * `nobrace` is set (so they are not magic) or when
+ * `magicalBraces: false` is passed explicitly.
+ */
+export const escape = (pattern: string, options: GlobOptions = {}) =>
+  minimatchEscape(pattern, {
+    windowsPathsNoEscape: options.windowsPathsNoEscape,
+    allowWindowsEscape: options.allowWindowsEscape,
+    magicalBraces: options.magicalBraces ?? !options.nobrace,
+  })
 export type { Form } from 'minimatch'
 export type {
   FSOption,
