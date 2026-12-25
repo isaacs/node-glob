@@ -267,18 +267,20 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     let e: Path
     if (this.opts.realpath) {
       rpc = inPath.realpathCached() || (await inPath.realpath())
-      if (!rpc) return undefined
+      if (!rpc || this.#stopped()) return undefined
       e = rpc
     } else {
       e = inPath
     }
     const needStat = e.isUnknown() || this.opts.stat
     const s = needStat ? await e.lstat() : e
+    if (this.#stopped()) return undefined
     if (
       (ifDir || (this.opts.follow && this.opts.nodir)) &&
       s?.isSymbolicLink()
     ) {
       const target = await s.realpath()
+      if (this.#stopped()) return undefined
       // ubq: not measured: target can be known already, by walk order
       if (target && (target.isUnknown() || this.opts.stat)) {
         await target.lstat()
@@ -460,7 +462,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
 
   async match(e: Path, absolute: boolean, ifDir: boolean): Promise<void> {
     const p = await this.matchCheck(e, ifDir)
-    if (p) this.matchFinish(p, absolute)
+    if (p && !this.#stopped()) this.matchFinish(p, absolute)
   }
 
   matchSync(e: Path, absolute: boolean, ifDir: boolean): void {
@@ -709,6 +711,12 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#end()
   }
 
+  // The walk has ended or the signal has aborted, so an async call
+  // that comes back must do no more work.
+  #stopped() {
+    return this.#ended || !!this.signal?.aborted
+  }
+
   #onMatch = () => {
     this.#pending--
     this.#pump()
@@ -721,6 +729,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   ) {
     this.#pending--
     if (this.#ended) return
+    if (this.signal?.aborted) return this.#fail(this.signal.reason)
     try {
       this.#entries(entries, patterns, processor, false)
     } catch (er) {
