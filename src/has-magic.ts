@@ -16,8 +16,9 @@ export const hasMagic = (
   pattern: string | string[],
   options: GlobOptions = {},
 ): boolean => {
+  const matchOptions = { ...options, nocomment: true, nonegate: true }
   for (const p of Array.isArray(pattern) ? pattern : [pattern]) {
-    if (new Minimatch(p, options).hasMagic()) return true
+    if (new Minimatch(p, matchOptions).hasMagic()) return true
   }
   return false
 }

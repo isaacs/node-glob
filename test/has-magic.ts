@@ -38,3 +38,14 @@ test('detect magic in glob patterns', async () => {
     'magical braces not magic in {a,b} nobrace:true',
   )
 })
+
+test('uses the same comment and negation rules as glob', () => {
+  assert(glob.hasMagic('#*.js'), 'a leading # is part of the pattern')
+  assert(glob.hasMagic('!(foo)'), 'a leading negative extglob is magic')
+  assert(!glob.hasMagic('#notes.js'), 'a literal # is not magic')
+  assert(!glob.hasMagic('!notes.js'), 'a literal ! is not magic')
+  assert(
+    !glob.hasMagic('!(foo)', { noext: true }),
+    'noext disables the extglob',
+  )
+})
