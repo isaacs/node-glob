@@ -81,7 +81,7 @@
     "benchclean": "node benchclean.cjs"
   },
   "dependencies": {
-    "minimatch": "^11.0.22",
+    "minimatch": "^11.0.23",
     "path-scurry": "^4.1.5"
   },
   "devDependencies": {
