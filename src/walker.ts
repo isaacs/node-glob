@@ -592,7 +592,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       this.#read(target, patterns, processor, sync)
       return true
     }
-    processor.processPatterns(target, patterns)
+    processor.processPatterns(target, patterns, p =>
+      this.#childrenIgnored(p),
+    )
     this.#matchAll(processor, sync, matched ? target : undefined)
     const { targets, patterns: subs } = processor.subwalks
     for (let i = 0; i < targets.length; i++) {

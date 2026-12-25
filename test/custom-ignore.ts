@@ -67,3 +67,57 @@ test('ignore a match while its async stat is in progress', async () => {
   assert.deepEqual(await glob('a/*', { cwd, ignore, stat: true }), [])
   assert(tests.size > 1, 'tested the matches')
 })
+
+// GHSA-w4g8-mp59-hhc3: a pattern can go into a directory by a root
+// or a literal portion, with no walk
+test('childrenIgnored stops literal portions of a pattern', async () => {
+  const ignore: IgnoreLike = {
+    childrenIgnored: (p: Path) => p.isNamed('abcdef'),
+  }
+  for (const [pattern, opts] of [
+    ['a/abcdef/*', {}],
+    ['a/abcdef/g', {}],
+    ['a/abcdef/g/h', {}],
+    ['a/abcdef/g/*', {}],
+    ['a/abcdef/**/h', {}],
+    ['a/abcdef/**', { nodir: true }],
+    ['a/b/../abcdef/*', {}],
+    ['a/{abcdef,nope}/*', {}],
+    ['/a/abcdef/*', { root: cwd }],
+    ['a/b/**/../../abcdef/*', {}],
+  ] as const) {
+    const o = { cwd, ignore, ...opts }
+    assert.deepEqual(globSync(pattern, o), [], pattern)
+    assert.deepEqual(await glob(pattern, o), [], pattern)
+  }
+})
+
+test('childrenIgnored does not ignore the directory itself', async () => {
+  const ignore: IgnoreLike = {
+    childrenIgnored: (p: Path) => p.isNamed('abcdef'),
+  }
+  const cases: [pattern: string, expect: string[]][] = [
+    ['a/abcdef', ['a/abcdef']],
+    ['a/abcdef/', ['a/abcdef']],
+    ['a/abcdef/.', ['a/abcdef']],
+    ['a/abcdef/**', ['a/abcdef']],
+    ['a/abcdef/../b', ['a/b']],
+    ['a/abcdef/../b/*', ['a/b/c']],
+    ['a/abcdef/**/../b', ['a/b']],
+    ['a/abcfed/*', ['a/abcfed/g']],
+  ]
+  for (const [pattern, expect] of cases) {
+    const o = { cwd, ignore, posix: true }
+    assert.deepEqual(globSync(pattern, o), expect, pattern)
+    assert.deepEqual(await glob(pattern, o), expect, pattern)
+  }
+})
+
+test('childrenIgnored stops a walk of the parent from **/..', async () => {
+  const ignore: IgnoreLike = {
+    childrenIgnored: (p: Path) => p.isNamed('a'),
+  }
+  const o = { cwd: cwd + '/a/b', ignore }
+  assert.deepEqual(globSync('**/../../abcdef/g', o), [])
+  assert.deepEqual(await glob('**/../../abcdef/g', o), [])
+})

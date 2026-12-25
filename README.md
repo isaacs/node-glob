@@ -444,6 +444,12 @@ share the previously loaded cache.
   called to determine whether any Path is a match or if its
   children should be traversed, respectively.
 
+  If `childrenIgnored(path)` returns true for a directory, then
+  the directory is not read, and no path below it is a match.
+  This is also the case if the pattern names a path below it
+  directly, as in `docs/api/*`. The directory itself can still be
+  a match.
+
   The `path` argument to the methods will be a
   [`path-scurry`](https://isaacs.github.io/path-scurry/index.html)
   [`Path`](https://isaacs.github.io/path-scurry/classes/PathBase)

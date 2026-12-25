@@ -218,7 +218,18 @@ export class Processor {
     this.hasWalkedCache = hasWalkedCache
   }
 
-  processPatterns(target: Path, patterns: Pattern[]) {
+  // `childrenIgnored` is the test for a directory that the walk must
+  // not go into. The caller has tested `target`. A pattern can go to
+  // other directories from there, by its root or its literal
+  // portions, so those are tested here.
+  processPatterns(
+    target: Path,
+    patterns: Pattern[],
+    childrenIgnored?: (p: Path) => boolean,
+  ) {
+    // `.`, `..` and the empty portion do not name a child
+    const isChild = (p: string) => p !== '' && p !== '.' && p !== '..'
+    const blocked = (t: Path) => t !== target && !!childrenIgnored?.(t)
     this.patterns = patterns
     for (let pattern of patterns) {
       let t = target
@@ -248,15 +259,21 @@ export class Processor {
       let p: MMPattern
       let rest: Pattern | null
       let changed = false
+      let skip = false
       while (
         typeof (p = pattern.pattern()) === 'string' &&
         (rest = pattern.rest())
       ) {
+        if (isChild(p) && blocked(t)) {
+          skip = true
+          break
+        }
         const c = t.resolve(p)
         t = c
         pattern = rest
         changed = true
       }
+      if (skip) continue
       p = pattern.pattern()
       rest = pattern.rest()
       if (changed) {
@@ -271,6 +288,7 @@ export class Processor {
         // must not be final entry, otherwise we would have
         // concatenated it earlier.
         const ifDir = p === '..' || p === '' || p === '.'
+        if (!ifDir && blocked(t)) continue
         this.matches.add(t.resolve(p), absolute, ifDir)
         continue
       } else if (p === GLOBSTAR) {
@@ -280,10 +298,12 @@ export class Processor {
         // globstar match, because a globstar does not walk a symlink
         // with the same pattern. So the globstar starts here, and it
         // follows this one symlink.
+        const noWalk = blocked(t)
         if (
-          !t.isSymbolicLink() ||
-          this.follow ||
-          pattern.checkFollowGlobstar()
+          !noWalk &&
+          (!t.isSymbolicLink() ||
+            this.follow ||
+            pattern.checkFollowGlobstar())
         ) {
           this.subwalks.add(t, pattern)
         }
@@ -300,13 +320,16 @@ export class Processor {
             // ubq: not measured: **/.. at the fs root
             const tp = t.parent || t
             if (!rrest) this.matches.add(tp, absolute, true)
-            else if (!this.hasWalkedCache.hasWalked(tp, rrest)) {
+            else if (
+              !blocked(tp) &&
+              !this.hasWalkedCache.hasWalked(tp, rrest)
+            ) {
               this.subwalks.add(tp, rrest)
             }
           }
         }
       } else if (typeof p === 'object') {
-        this.subwalks.add(t, pattern)
+        if (!blocked(t)) this.subwalks.add(t, pattern)
       }
     }
 
