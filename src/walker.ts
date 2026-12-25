@@ -274,7 +274,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     const needStat = e.isUnknown() || this.opts.stat
     const s = needStat ? await e.lstat() : e
-    if (this.opts.follow && this.opts.nodir && s?.isSymbolicLink()) {
+    if (
+      (ifDir || (this.opts.follow && this.opts.nodir)) &&
+      s?.isSymbolicLink()
+    ) {
       const target = await s.realpath()
       // ubq: not measured: target can be known already, by walk order
       if (target && (target.isUnknown() || this.opts.stat)) {
@@ -287,7 +290,13 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   matchCheckTest(e: Path | undefined, ifDir: boolean): Path | undefined {
     return e &&
       (this.maxDepth === Infinity || e.depth() <= this.maxDepth) &&
-      (!ifDir || e.canReaddir()) &&
+      // canReaddir() is true for any symbolic link, as it might point
+      // at a directory. A pattern that must match a directory (a
+      // trailing slash) only matches a link that does point at one,
+      // which matchCheck() and matchCheckSync() resolve before this.
+      (!ifDir ||
+        (e.canReaddir() &&
+          (!e.isSymbolicLink() || !!e.realpathCached()?.isDirectory()))) &&
       (!this.opts.nodir || !e.isDirectory()) &&
       (!this.opts.nodir ||
         !this.opts.follow ||
@@ -311,7 +320,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     const needStat = e.isUnknown() || this.opts.stat
     const s = needStat ? e.lstatSync() : e
-    if (this.opts.follow && this.opts.nodir && s?.isSymbolicLink()) {
+    if (
+      (ifDir || (this.opts.follow && this.opts.nodir)) &&
+      s?.isSymbolicLink()
+    ) {
       const target = s.realpathSync()
       if (target && (target?.isUnknown() || this.opts.stat)) {
         target.lstatSync()
@@ -489,6 +501,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
         realpath ||
         stat ||
         m.isUnknown() ||
+        (ifDir && m.isSymbolicLink()) ||
         (follow && nodir && m.isSymbolicLink())
       )
     ) {
