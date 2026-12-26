@@ -12,12 +12,27 @@ const fsp = memfs.promises as unknown as typeof import('fs/promises')
 
 // glob does its fs work in path-scurry, a package in node_modules, so
 // the mock of fs goes to an instance of path-scurry.
+// A mock can only have keys that the real module exports, and memfs
+// has some that node does not. Mock only what path-scurry imports.
 const mockGlob = async () => {
+  const { lstatSync, readdir, readdirSync, readlinkSync, realpathSync } =
+    fs
   const scurry = await mockImport(
     () => import('path-scurry'),
     [
-      [() => import('fs'), fs],
-      [() => import('node:fs/promises'), fsp],
+      [
+        () => import('fs'),
+        { lstatSync, readdir, readdirSync, readlinkSync, realpathSync },
+      ],
+      [
+        () => import('node:fs/promises'),
+        {
+          lstat: fsp.lstat,
+          readdir: fsp.readdir,
+          readlink: fsp.readlink,
+          realpath: fsp.realpath,
+        },
+      ],
     ],
   )
   return mockImport(

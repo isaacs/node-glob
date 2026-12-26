@@ -81,7 +81,7 @@
     "benchclean": "node benchclean.cjs"
   },
   "dependencies": {
-    "minimatch": "^11.0.26",
+    "minimatch": "^11.0.27",
     "path-scurry": "^4.1.5"
   },
   "devDependencies": {
@@ -93,7 +93,7 @@
     "oxlint": "^1.99.0",
     "rimraf": "^6.1.6",
     "tshy": "^5.1.0",
-    "ubqtest": "^1.11.0"
+    "ubqtest": "^2.0.0"
   },
   "license": "BlueOak-1.0.0",
   "funding": {
