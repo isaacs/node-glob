@@ -68,6 +68,16 @@
   or the cache of the step before, and the `Processor` constructor
   requires a `HasWalkedCache`. It only stores the patterns that
   can be looked up.
+- Fix: a pattern that ends in `/**` does not match the path before
+  the `**` unless that path is a directory, or a symbolic link to
+  one. `file/**` matches nothing, the same as `file/`, and the
+  same as Bash. Before, it matched a file, a link to a file, or a
+  broken link if the path had no magic, and `*/**` matched links
+  to files and broken links, but not files.
+- With `nodir`, a pattern that ends in `/**` does not match a
+  symbolic link to a directory before the `**`, the same as a
+  pattern that ends in `/`. `link/**` still matches the files
+  under the link.
 
 ## 14
 
