@@ -249,6 +249,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       ? ignore.ignoredPath(
           ignore.relative.length ? this.#relative(path) : '',
           ignore.absolute.length ? path.fullpath() : '',
+          path.isDirectory() ||
+            (path.isSymbolicLink() &&
+              !!path.realpathCached()?.isDirectory()),
         )
       : !!this.#ignore?.ignored?.(path)
   }
@@ -276,7 +279,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     const s = needStat ? await e.lstat() : e
     if (this.#stopped()) return undefined
     if (
-      (ifDir || (this.opts.follow && this.opts.nodir)) &&
+      (ifDir ||
+        (this.opts.follow && this.opts.nodir) ||
+        this.#ignore?.hasDirOnly) &&
       s?.isSymbolicLink()
     ) {
       const target = await s.realpath()
@@ -323,7 +328,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     const needStat = e.isUnknown() || this.opts.stat
     const s = needStat ? e.lstatSync() : e
     if (
-      (ifDir || (this.opts.follow && this.opts.nodir)) &&
+      (ifDir ||
+        (this.opts.follow && this.opts.nodir) ||
+        this.#ignore?.hasDirOnly) &&
       s?.isSymbolicLink()
     ) {
       const target = s.realpathSync()
@@ -421,7 +428,8 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       !this.#strings ||
       entries.cached(i) ||
       entries.isUnknown(i) ||
-      (opts.follow && opts.nodir && entries.isSymbolicLink(i))
+      (opts.follow && opts.nodir && entries.isSymbolicLink(i)) ||
+      (this.#ignoreStrings?.hasDirOnly && entries.isSymbolicLink(i))
     ) {
       return false
     }
@@ -447,7 +455,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       if (pre === undefined) return false
       rel = pre + entries.name(i)
     }
-    if (ignore?.ignoredPath(rel, full)) return true
+    if (ignore?.ignoredPath(rel, full, isDir)) return true
     if (abs) {
       this.matches.push((full + mark) as Result<O>)
       return true
@@ -504,15 +512,16 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
         stat ||
         m.isUnknown() ||
         (ifDir && m.isSymbolicLink()) ||
-        (follow && nodir && m.isSymbolicLink())
+        (follow && nodir && m.isSymbolicLink()) ||
+        (this.#ignore?.hasDirOnly && m.isSymbolicLink())
       )
     ) {
       // matchSync makes no async file system call. It tests that the
       // path it adds is not ignored, which is m without realpath.
-      if (realpath && this.#ignored(m)) return
+      if (realpath && !m.isUnknown() && this.#ignored(m)) return
       this.matchSync(m, absolute, ifDir)
     } else {
-      if (this.#ignored(m)) return
+      if (!m.isUnknown() && this.#ignored(m)) return
       this.#pending++
       this.match(m, absolute, ifDir).then(this.#onMatch, this.#fail)
     }
