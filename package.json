@@ -82,7 +82,7 @@
   },
   "dependencies": {
     "minimatch": "^11.0.27",
-    "path-scurry": "^4.1.5"
+    "path-scurry": "^4.1.6"
   },
   "devDependencies": {
     "@isaacs/typedoc": "^1.0.3",
