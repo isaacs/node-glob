@@ -35,6 +35,11 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
     // a trailing globstar matches the directory itself, not a file
     ['realdir/**', ['brokenlink', 'dirlink', 'filelink', 'realfile']],
     ['realfile/**', all],
+    // a link to a directory is ignored by a trailing globstar,
+    // a link to a file is not
+    ['dirlink/**', ['brokenlink', 'filelink', 'realdir', 'realfile']],
+    ['filelink/**', all],
+    ['**/dirlink/**', ['brokenlink', 'filelink', 'realdir', 'realfile']],
     // without the trailing slash, all of them still match
     ['realfile', ['brokenlink', 'dirlink', 'filelink', 'realdir']],
   ]
@@ -45,6 +50,8 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
     ['brokenlink', 'brokenlink/', ['brokenlink']],
     ['realdir', 'realdir/', []],
     ['dirlink', 'dirlink/', []],
+    ['dirlink', 'dirlink/**', []],
+    ['filelink', 'filelink/**', ['filelink']],
   ]
   for (const [pattern, ignore, expect] of literal) {
     test(`${pattern} ignore: ${ignore}`, async () => {
@@ -72,4 +79,58 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
       assert.deepEqual(sort(globSync('*', opts)), sort([...expect]))
     })
   }
+})
+
+// With realpath, a literal pattern still runs the ignore test on
+// the path as given, not only on the resolved path.
+describe('ignore with realpath', { skip }, () => {
+  const cases: [string, string, number][] = [
+    ['dirlink', 'dirlink', 0],
+    ['dirlink', 'dirlink/', 0],
+    ['dirlink', 'dirlink/**', 0],
+    ['realfile', 'realfile/', 1],
+    ['filelink', 'filelink/', 1],
+  ]
+  for (const [pattern, ignore, length] of cases) {
+    test(`${pattern} ignore: ${ignore}`, async () => {
+      const opts = { cwd, ignore, realpath: true }
+      assert.equal((await glob(pattern, opts)).length, length)
+      assert.equal(globSync(pattern, opts).length, length)
+    })
+  }
+})
+
+// The same rules without symbolic links, so that this runs on
+// Windows too and the new code is covered there.
+describe('ignore patterns with a trailing slash, no links', () => {
+  const cases: [string, string[]][] = [
+    ['realdir/', ['realfile']],
+    ['realdir/.', ['realfile']],
+    ['realfile/', ['realdir', 'realfile']],
+    ['realfile/.', ['realdir', 'realfile']],
+    ['realdir/**', ['realfile']],
+    ['realfile/**', ['realdir', 'realfile']],
+    ['*/', ['realfile']],
+  ]
+  for (const [ignore, expect] of cases) {
+    test(`ignore: ${ignore}`, async () => {
+      const opts = { cwd, ignore }
+      const got = (await glob('real*', opts)).filter(
+        r => r === 'realdir' || r === 'realfile',
+      )
+      assert.deepEqual(sort(got), sort([...expect]))
+      const gotSync = globSync('real*', opts).filter(
+        r => r === 'realdir' || r === 'realfile',
+      )
+      assert.deepEqual(sort(gotSync), sort([...expect]))
+    })
+  }
+  test('realpath keeps the ignore test on the path as given', async () => {
+    const opts = { cwd, ignore: 'realdir', realpath: true }
+    assert.deepEqual(await glob('realdir', opts), [])
+    assert.deepEqual(globSync('realdir', opts), [])
+    const fileOpts = { cwd, ignore: 'realfile/', realpath: true }
+    assert.equal((await glob('realfile', fileOpts)).length, 1)
+    assert.equal(globSync('realfile', fileOpts).length, 1)
+  })
 })

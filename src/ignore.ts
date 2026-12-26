@@ -14,10 +14,11 @@ export interface IgnoreLike {
   childrenIgnored?: (p: Path) => boolean
   add?: (ignore: string) => void
   /**
-   * True if a pattern can only match a directory, because it ends
-   * in a slash or `/.`. The walk resolves symbolic links before
-   * testing them against such a pattern, so that a link counts
-   * only if it points at a directory.
+   * True if whether a pattern matches a path depends on the path
+   * being a directory, because it ends in a slash, `/.` or `/**`.
+   * The walk resolves symbolic links before testing them against
+   * such a pattern, so that a link counts only if it points at a
+   * directory.
    */
   hasDirOnly?: boolean
 }
@@ -153,7 +154,9 @@ export class Ignore implements IgnoreLike {
       })
       const children = globParts[globParts.length - 1] === '**'
       const last = globParts[globParts.length - 1]
-      if (last === '' || last === '.') this.hasDirOnly = true
+      if (last === '' || last === '.' || last === '**') {
+        this.hasDirOnly = true
+      }
       const absolute = p.isAbsolute()
       if (absolute) this.absolute.push(m)
       else this.relative.push(m)
@@ -172,11 +175,9 @@ export class Ignore implements IgnoreLike {
       // is tested as if it were a directory
       p.isDirectory()
         ? true
-        : p.isSymbolicLink()
+        : p.isSymbolicLink() || p.isUnknown()
           ? p.realpathCached()?.isDirectory()
-          : p.isUnknown()
-            ? undefined
-            : false,
+          : false,
     )
   }
 

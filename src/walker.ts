@@ -249,9 +249,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       ? ignore.ignoredPath(
           ignore.relative.length ? this.#relative(path) : '',
           ignore.absolute.length ? path.fullpath() : '',
-          path.isDirectory() ||
-            (path.isSymbolicLink() &&
-              !!path.realpathCached()?.isDirectory()),
+          // a link that is not resolved yet counts as not a
+          // directory here; matchCheck() and matchCheckSync()
+          // resolve it before the final test when the ignore
+          // patterns depend on it, see IgnoreLike#hasDirOnly
+          path.isDirectory() || !!path.realpathCached()?.isDirectory(),
         )
       : !!this.#ignore?.ignored?.(path)
   }
@@ -290,6 +292,13 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       if (target && (target.isUnknown() || this.opts.stat)) {
         await target.lstat()
       }
+    }
+    // With realpath, the ignore test also runs on the path as
+    // given, not only on the resolved path. A literal pattern
+    // reaches this point with the type of the given path still
+    // unknown, but its realpath is known by now.
+    if (this.opts.realpath && inPath !== s && this.#isIgnored(inPath)) {
+      return undefined
     }
     return this.matchCheckTest(s, ifDir)
   }
@@ -337,6 +346,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       if (target && (target?.isUnknown() || this.opts.stat)) {
         target.lstatSync()
       }
+    }
+    if (this.opts.realpath && inPath !== s && this.#isIgnored(inPath)) {
+      return undefined
     }
     return this.matchCheckTest(s, ifDir)
   }
