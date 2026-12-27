@@ -13,6 +13,14 @@ export interface IgnoreLike {
   ignored?: (p: Path) => boolean
   childrenIgnored?: (p: Path) => boolean
   add?: (ignore: string) => void
+  /**
+   * True if whether a pattern matches a path depends on the path
+   * being a directory, because it ends in a slash, `/.` or `/**`.
+   * The walk resolves symbolic links before testing them against
+   * such a pattern, so that a link counts only if it points at a
+   * directory.
+   */
+  hasDirOnly?: boolean
 }
 
 const defaultPlatform: NodeJS.Platform =
@@ -37,6 +45,7 @@ export class Ignore implements IgnoreLike {
    * `/` is rooted at, with no trailing `/`.
    */
   slashRoot: string
+  hasDirOnly = false
 
   /**
    * Patterns that start with `/` (but not drive letters or UNC paths
@@ -144,6 +153,10 @@ export class Ignore implements IgnoreLike {
         nobrace: true,
       })
       const children = globParts[globParts.length - 1] === '**'
+      const last = globParts[globParts.length - 1]
+      if (last === '' || last === '.' || last === '**') {
+        this.hasDirOnly = true
+      }
       const absolute = p.isAbsolute()
       if (absolute) this.absolute.push(m)
       else this.relative.push(m)
@@ -158,6 +171,13 @@ export class Ignore implements IgnoreLike {
     return this.ignoredPath(
       this.relative.length ? p.relative() : '',
       this.absolute.length ? p.fullpath() : '',
+      // an unknown type, or a link whose target is not known yet,
+      // is tested as if it were a directory
+      p.isDirectory()
+        ? true
+        : p.isSymbolicLink() || p.isUnknown()
+          ? p.realpathCached()?.isDirectory()
+          : false,
     )
   }
 
@@ -169,19 +189,40 @@ export class Ignore implements IgnoreLike {
    * path. Only used if there are relative patterns.
    * @param fullpath The string that `Path#fullpath()` gives for the
    * path. Only used if there are absolute patterns.
+   * @param isDir True if the path is a directory, or a symbolic
+   * link that points at one, and false if it is known to be
+   * neither. A pattern that ends in a slash or `/.` only matches
+   * a directory, and a pattern that ends in `/**` matches the
+   * directory itself only if it is one. Leave it undefined if
+   * the type of the path is not known, and it is tested as if it
+   * were a directory.
    */
-  ignoredPath(relative: string, fullpath: string): boolean {
+  ignoredPath(
+    relative: string,
+    fullpath: string,
+    isDir?: boolean,
+  ): boolean {
     if (this.relative.length) {
       relative ||= '.'
-      const relatives = `${relative}/`
       for (const m of this.relative) {
-        if (m.match(relative) || m.match(relatives)) return true
+        if (
+          m.match(relative) ||
+          (isDir !== false &&
+            (m.match(`${relative}/`) || m.match(`${relative}/.`)))
+        ) {
+          return true
+        }
       }
     }
     if (this.absolute.length) {
-      const fullpaths = `${fullpath}/`
       for (const m of this.absolute) {
-        if (m.match(fullpath) || m.match(fullpaths)) return true
+        if (
+          m.match(fullpath) ||
+          (isDir !== false &&
+            (m.match(`${fullpath}/`) || m.match(`${fullpath}/.`)))
+        ) {
+          return true
+        }
       }
     }
     return false
