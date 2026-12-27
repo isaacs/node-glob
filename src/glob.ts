@@ -449,12 +449,12 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
     this.dotRelative = !!opts.dotRelative
     this.nodir = !!opts.nodir
     this.mark = !!opts.mark
-    if (!opts.cwd) {
-      this.cwd = ''
-    } else if (opts.cwd instanceof URL || opts.cwd.startsWith('file://')) {
-      opts.cwd = fileURLToPath(opts.cwd)
+    const inputCwd = opts.cwd
+    let cwd = inputCwd
+    if (cwd instanceof URL || cwd?.startsWith('file://')) {
+      cwd = fileURLToPath(cwd)
     }
-    this.cwd = opts.cwd || ''
+    this.cwd = cwd || ''
     this.root = opts.root
     this.magicalBraces = !!opts.magicalBraces
     this.nobrace = !!opts.nobrace
@@ -496,6 +496,7 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
 
     this.platform = opts.platform || defaultPlatform
     this.opts = { ...opts, platform: this.platform }
+    if (cwd !== inputCwd) this.opts.cwd = cwd
     if (opts.scurry) {
       this.scurry = opts.scurry
       if (
