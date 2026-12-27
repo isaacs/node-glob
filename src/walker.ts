@@ -241,21 +241,47 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   #ignored(path: Path): boolean {
     return this.seen.has(path) || this.#isIgnored(path)
   }
-  // Ignore#ignoredPath() gets the relative path that the walk makes
-  // from the directory prefix, which is faster than Path#relative().
+  // An Ignore that the walk made is tested with Ignore#ignoredPath().
+  // If the walk can make the relative path from the directory prefix,
+  // it does, which is faster than Path#relative().
   #isIgnored(path: Path): boolean {
-    const ignore = this.#ignoreStrings
-    return ignore
-      ? ignore.ignoredPath(
-          ignore.relative.length ? this.#relative(path) : '',
-          ignore.absolute.length ? path.fullpath() : '',
-          // a link that is not resolved yet counts as not a
-          // directory here; matchCheck() and matchCheckSync()
-          // resolve it before the final test when the ignore
-          // patterns depend on it, see IgnoreLike#hasDirOnly
-          path.isDirectory() || !!path.realpathCached()?.isDirectory(),
-        )
-      : !!this.#ignore?.ignored?.(path)
+    const ignore = this.#ignore
+    if (!(ignore instanceof Ignore) || ignore === this.opts.ignore) {
+      return !!ignore?.ignored?.(path)
+    }
+    // a link that is not resolved yet counts as not a directory
+    // here; matchCheck() and matchCheckSync() resolve it before the
+    // final test if that decides the result, see #linkDecides()
+    return this.#ownIgnored(
+      ignore,
+      path,
+      path.isDirectory() || !!path.realpathCached()?.isDirectory(),
+    )
+  }
+  #ownIgnored(ignore: Ignore, path: Path, isDir: boolean): boolean {
+    return ignore.ignoredPath(
+      !ignore.relative.length
+        ? ''
+        : this.#ignoreStrings
+          ? this.#relative(path)
+          : path.relative(),
+      ignore.absolute.length ? path.fullpath() : '',
+      isDir,
+    )
+  }
+  // True if a link is ignored only if it points at a directory, so
+  // the walk must resolve it. An ignore object that the walk did not
+  // make is always given a resolved link, if it has hasDirOnly set.
+  #linkDecides(path: Path): boolean {
+    const ignore = this.#ignore
+    if (!ignore?.hasDirOnly) return false
+    if (!(ignore instanceof Ignore) || ignore === this.opts.ignore) {
+      return true
+    }
+    return (
+      !this.#ownIgnored(ignore, path, false) &&
+      this.#ownIgnored(ignore, path, true)
+    )
   }
   #childrenIgnored(path: Path): boolean {
     return !!this.#ignore?.childrenIgnored?.(path)
@@ -281,10 +307,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     const s = needStat ? await e.lstat() : e
     if (this.#stopped()) return undefined
     if (
+      s?.isSymbolicLink() &&
       (ifDir ||
         (this.opts.follow && this.opts.nodir) ||
-        this.#ignore?.hasDirOnly) &&
-      s?.isSymbolicLink()
+        this.#linkDecides(s))
     ) {
       const target = await s.realpath()
       if (this.#stopped()) return undefined
@@ -337,10 +363,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     const needStat = e.isUnknown() || this.opts.stat
     const s = needStat ? e.lstatSync() : e
     if (
+      s?.isSymbolicLink() &&
       (ifDir ||
         (this.opts.follow && this.opts.nodir) ||
-        this.#ignore?.hasDirOnly) &&
-      s?.isSymbolicLink()
+        this.#linkDecides(s))
     ) {
       const target = s.realpathSync()
       if (target && (target?.isUnknown() || this.opts.stat)) {
@@ -440,8 +466,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       !this.#strings ||
       entries.cached(i) ||
       entries.isUnknown(i) ||
-      (opts.follow && opts.nodir && entries.isSymbolicLink(i)) ||
-      (this.#ignoreStrings?.hasDirOnly && entries.isSymbolicLink(i))
+      (opts.follow && opts.nodir && entries.isSymbolicLink(i))
     ) {
       return false
     }
@@ -468,6 +493,14 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       rel = pre + entries.name(i)
     }
     if (ignore?.ignoredPath(rel, full, isDir)) return true
+    // what the link points at decides if it is ignored
+    if (
+      ignore?.hasDirOnly &&
+      entries.isSymbolicLink(i) &&
+      ignore.ignoredPath(rel, full, true)
+    ) {
+      return false
+    }
     if (abs) {
       this.matches.push((full + mark) as Result<O>)
       return true
@@ -525,7 +558,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
         m.isUnknown() ||
         (ifDir && m.isSymbolicLink()) ||
         (follow && nodir && m.isSymbolicLink()) ||
-        (this.#ignore?.hasDirOnly && m.isSymbolicLink())
+        (m.isSymbolicLink() && this.#linkDecides(m))
       )
     ) {
       // matchSync makes no async file system call. It tests that the

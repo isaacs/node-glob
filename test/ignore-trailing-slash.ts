@@ -1,5 +1,6 @@
 import { symlinkSync } from 'fs'
 import { assert, describe, test, testdir } from 'ubqtest'
+import type { Path } from 'path-scurry'
 import { PathScurry } from 'path-scurry'
 import { glob, globSync, Ignore } from '../src/index.js'
 
@@ -60,6 +61,17 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
       assert.deepEqual(sort(globSync(pattern, opts)), sort([...expect]))
     })
   }
+  test('a custom ignore object with hasDirOnly gets resolved links', async () => {
+    const ignore = {
+      hasDirOnly: true,
+      ignored: (p: Path) =>
+        p.isSymbolicLink() && !!p.realpathCached()?.isDirectory(),
+    }
+    const expect = ['brokenlink', 'filelink', 'realdir', 'realfile']
+    const opts = { cwd, ignore }
+    assert.deepEqual(sort(await glob('*', opts)), expect)
+    assert.deepEqual(sort(globSync('*', opts)), expect)
+  })
   test('Ignore#ignored with a resolved link', () => {
     const scurry = new PathScurry(cwd)
     const ign = new Ignore(['dirlink/', 'filelink/'], {}, scurry.cwd)
@@ -75,6 +87,12 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
   for (const [ignore, expect] of cases) {
     test(`ignore: ${ignore}`, async () => {
       const opts = { cwd, ignore }
+      assert.deepEqual(sort(await glob('*', opts)), sort([...expect]))
+      assert.deepEqual(sort(globSync('*', opts)), sort([...expect]))
+    })
+    // this walk tests each path with its Path object
+    test(`ignore: ${ignore}, includeChildMatches: false`, async () => {
+      const opts = { cwd, ignore, includeChildMatches: false }
       assert.deepEqual(sort(await glob('*', opts)), sort([...expect]))
       assert.deepEqual(sort(globSync('*', opts)), sort([...expect]))
     })
@@ -125,6 +143,16 @@ describe('ignore patterns with a trailing slash, no links', () => {
       assert.deepEqual(sort(gotSync), sort([...expect]))
     })
   }
+  test('Ignore#ignored with a file and a directory', () => {
+    const scurry = new PathScurry(cwd)
+    const ign = new Ignore(['realdir/', 'realfile/'], {}, scurry.cwd)
+    const realdir = scurry.cwd.resolve('realdir')
+    realdir.lstatSync()
+    assert.equal(ign.ignored(realdir), true)
+    const realfile = scurry.cwd.resolve('realfile')
+    realfile.lstatSync()
+    assert.equal(ign.ignored(realfile), false)
+  })
   test('realpath keeps the ignore test on the path as given', async () => {
     const opts = { cwd, ignore: 'realdir', realpath: true }
     assert.deepEqual(await glob('realdir', opts), [])
