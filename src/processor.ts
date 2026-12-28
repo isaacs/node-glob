@@ -438,7 +438,16 @@ export class EntryResults {
         // then there is nothing to walk.
         if (this.follow || !e.isSymbolicLink(i)) {
           this.subwalks.addEntry(e.path(i), pattern)
-        } else if (rest && pattern.checkFollowGlobstar()) {
+        } else if (
+          rest &&
+          (pattern.checkFollowGlobstar() ||
+            // A trailing slash (or `/.`) after a leading globstar
+            // still matches a link to a directory, as `*/` does.
+            // The rest only tests the link itself, it does not
+            // walk into it.
+            ((rest.pattern() === '' || rest.pattern() === '.') &&
+              !rest.rest()))
+        ) {
           this.subwalks.addEntry(e.path(i), rest)
         }
       }
