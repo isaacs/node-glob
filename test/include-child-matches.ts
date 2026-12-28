@@ -79,7 +79,7 @@ test('a supplied Ignore keeps the cwd exclusion for later walks', () => {
   }
   const ignore = new CustomIgnore([], { root: cwd }, scurry.cwd)
   globSync('.', { scurry, ignore, includeChildMatches: false })
-  assert.equal(added.length, 1)
+  assert.equal(added.length, 2)
   assert.deepEqual(globSync('*.js', { scurry, ignore }), [])
 })
 
@@ -87,7 +87,7 @@ test('a custom ignore gets a relative pattern for the cwd', () => {
   const added: string[] = []
   const ignore = { add: (pattern: string) => added.push(pattern) }
   globSync('.', { ignore, includeChildMatches: false })
-  assert.deepEqual(added, ['./**'])
+  assert.deepEqual(added, ['*', '*/**'])
 })
 
 test('test the caveat', async () => {

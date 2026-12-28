@@ -30,13 +30,6 @@ const defaultPlatform: NodeJS.Platform =
     ? process.platform
     : 'linux'
 
-// A resolved directory is literal. Only Windows uses \ as a separator,
-// and the [] form of escaping cannot write a literal \ on POSIX.
-const escapeDir = (dir: string, platform: NodeJS.Platform) => {
-  const path = platform === 'win32' ? dir.replace(/\\/g, '/') : dir
-  return escape(path.replace(/\/$/, ''), { magicalBraces: true })
-}
-
 /**
  * Class used to process ignored patterns
  */
@@ -98,26 +91,19 @@ export class Ignore implements IgnoreLike {
       windowsPathsNoEscape,
     }
     const fullRoot = cwd?.resolve(root ?? '/').fullpath() ?? '/'
-    this.slashRoot = escapeDir(fullRoot, platform)
+    // `\` is a path separator on Windows only. On other platforms it
+    // is a normal character in a file name.
+    const slashRoot =
+      platform === 'win32' ? fullRoot.replace(/\\/g, '/') : fullRoot
+    // Escape with `\`, because the `[]` form that
+    // `windowsPathsNoEscape` uses cannot write a literal `\`.
+    this.slashRoot = escape(slashRoot.replace(/\/$/, ''), {
+      magicalBraces: true,
+    })
     for (const ign of ignored) this.add(ign)
   }
 
-  #cwdGlob?: string
-
-  // Pass through add() so subclasses see the same call as for any
-  // other match, even when they forward only the pattern to super.
-  addCwd(cwd: Path) {
-    this.#cwdGlob = `${escapeDir(cwd.fullpath(), this.platform)}/**`
-    try {
-      this.add(this.#cwdGlob)
-    } finally {
-      this.#cwdGlob = undefined
-    }
-  }
-
   add(ign: string) {
-    // The cwd is already resolved. Do not mount it on `root` again.
-    if (ign === this.#cwdGlob) return this.#addPattern(ign, 'cwd', '**')
     // this is a little weird, but it gives us a clean set of optimized
     // minimatch matchers, without getting tripped up if one of them
     // ends in /** inside a brace section, and it's only inefficient at
@@ -155,28 +141,29 @@ export class Ignore implements IgnoreLike {
         p.root() === '/'
           ? `${this.slashRoot}/${p.rest()?.globString() ?? ''}`
           : p.globString()
-      this.#addPattern(glob, p, globParts.at(-1))
-    }
-  }
-
-  #addPattern(glob: string, p: Pattern | 'cwd', last: string | undefined) {
-    // Paths are already slash-separated and braces are literal here.
-    // The generated cwd exclusion covers all depths even with noglobstar.
-    const m = new Minimatch(glob, {
-      ...this.mmopts,
-      windowsPathsNoEscape: false,
-      nobrace: true,
-      noglobstar: p === 'cwd' ? false : this.mmopts.noglobstar,
-    })
-    if (last === '' || last === '.' || last === '**') {
-      this.hasDirOnly = true
-    }
-    if (p === 'cwd' || p.isAbsolute()) {
-      this.absolute.push(m)
-      if (last === '**') this.absoluteChildren.push(m)
-    } else {
-      this.relative.push(m)
-      if (last === '**') this.relativeChildren.push(m)
+      // With `windowsPathsNoEscape`, the first parse changed each `\`
+      // path separator to `/`. A `\` in this glob is always an escape.
+      // The first parse expanded the braces, so a `{` that is left
+      // was escaped in the pattern, as in `x\{a,b\}`, and is a
+      // literal character. Expand no braces in this parse, or the
+      // pattern matches `xa` and `xb` in place of `x{a,b}`.
+      const m = new Minimatch(glob, {
+        ...this.mmopts,
+        windowsPathsNoEscape: false,
+        nobrace: true,
+      })
+      const children = globParts[globParts.length - 1] === '**'
+      const last = globParts[globParts.length - 1]
+      if (last === '' || last === '.' || last === '**') {
+        this.hasDirOnly = true
+      }
+      const absolute = p.isAbsolute()
+      if (absolute) this.absolute.push(m)
+      else this.relative.push(m)
+      if (children) {
+        if (absolute) this.absoluteChildren.push(m)
+        else this.relativeChildren.push(m)
+      }
     }
   }
 
