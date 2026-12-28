@@ -392,16 +392,20 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       seen.add(e)
       if (seen.size === size) return
     }
-    // we know we have an ignore if this is false, but TS doesn't
     if (!this.includeChildMatches && this.#ignore?.add) {
-      // The path is a literal string, not a pattern.
-      const { windowsPathsNoEscape, allowWindowsEscape } = this.opts
-      const ign = escape(e.relativePosix(), {
-        windowsPathsNoEscape:
-          !!windowsPathsNoEscape || allowWindowsEscape === false,
-        magicalBraces: true,
-      })
-      this.#ignore.add(`${ign}/**`)
+      // The cwd's relative path is empty. Appending /** to it would
+      // ignore the entire root, not just the children of the cwd.
+      const rel = e.relativePosix()
+      if (!rel && this.#ignore instanceof Ignore) {
+        this.#ignore.addCwd(e)
+      } else {
+        const ign = escape(rel || '.', {
+          windowsPathsNoEscape: this.opts.windowsPathsNoEscape,
+          allowWindowsEscape: this.opts.allowWindowsEscape,
+          magicalBraces: true,
+        })
+        this.#ignore.add(`${ign}/**`)
+      }
     }
     const abs =
       this.opts.absolute === undefined ? absolute : this.opts.absolute

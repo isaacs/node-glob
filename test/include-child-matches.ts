@@ -1,6 +1,9 @@
+import { memfs } from 'memfs'
+import { resolve } from 'path'
+import { PathScurry, type FSOption } from 'path-scurry'
 import { assert, test, testdir } from 'ubqtest'
 import type { GlobOptionsWithFileTypesUnset } from '../src/index.js'
-import { glob, globSync } from '../src/index.js'
+import { glob, globSync, Ignore } from '../src/index.js'
 
 test('no include child matches', async () => {
   const cwd = testdir({ a: { b: { c: { d: { e: { f: '' } } } } } })
@@ -14,6 +17,77 @@ test('no include child matches', async () => {
   const s = globSync(pattern, o)
   assert.deepEqual(a, ['a/b/c'])
   assert.deepEqual(s, ['a/b/c'])
+})
+
+test('matching the cwd does not exclude its siblings', async () => {
+  const dir = testdir({
+    pkg: { 'file.js': '' },
+    sibling: { 'example.js': '' },
+  })
+  const cwd = resolve(dir, 'pkg')
+  const opts = { cwd, posix: true, includeChildMatches: false }
+  const pattern = ['.', '../sibling/*.js', '*.js']
+  const expect = ['.', '../sibling/example.js']
+  assert.deepEqual(globSync(pattern, opts).sort(), expect)
+  assert.deepEqual((await glob(pattern, opts)).sort(), expect)
+})
+
+test('matching the cwd keeps siblings at the filesystem root', async () => {
+  const { fs } = memfs({
+    '/app/file.js': '',
+    '/app/sub/nested.js': '',
+    '/sibling/example.js': '',
+  })
+  const pattern = ['.', '../sibling/*.js', '**/*.js']
+  const expect = ['.', '/sibling/example.js']
+  for (const root of ['/', '/app']) {
+    const opts = {
+      cwd: '/app',
+      root,
+      platform: 'linux' as const,
+      fs: fs as unknown as FSOption,
+      includeChildMatches: false,
+    }
+    assert.deepEqual(globSync(pattern, opts).sort(), expect)
+    assert.deepEqual((await glob(pattern, opts)).sort(), expect)
+  }
+})
+
+test('children stay excluded after path cache eviction', async () => {
+  const cwd = testdir({ pkg: { 'file.js': '' } })
+  const pattern = ['.', '../pkg/*.js']
+  const options = () => {
+    const scurry = new PathScurry(resolve(cwd, 'pkg'), {
+      childrenCacheSize: 2,
+    })
+    scurry.cwd.resolve('../other/a/b/c/d')
+    return { scurry, includeChildMatches: false }
+  }
+  assert.deepEqual(globSync(pattern, options()), ['.'])
+  assert.deepEqual(await glob(pattern, options()), ['.'])
+})
+
+test('a supplied Ignore keeps the cwd exclusion for later walks', () => {
+  const cwd = testdir({ 'file.js': '' })
+  const scurry = new PathScurry(cwd)
+  const added: string[] = []
+  class CustomIgnore extends Ignore {
+    override add(pattern: string) {
+      added.push(pattern)
+      super.add(pattern)
+    }
+  }
+  const ignore = new CustomIgnore([], { root: cwd }, scurry.cwd)
+  globSync('.', { scurry, ignore, includeChildMatches: false })
+  assert.equal(added.length, 1)
+  assert.deepEqual(globSync('*.js', { scurry, ignore }), [])
+})
+
+test('a custom ignore gets a relative pattern for the cwd', () => {
+  const added: string[] = []
+  const ignore = { add: (pattern: string) => added.push(pattern) }
+  globSync('.', { ignore, includeChildMatches: false })
+  assert.deepEqual(added, ['./**'])
 })
 
 test('test the caveat', async () => {
