@@ -990,6 +990,15 @@ in `tinyglobby`, `fast-glob`, and `globby`, that this module and
   failing to find certain matches.
 - Extglob patterns are allowed to contain `/` characters.
 
+`..` portions of a pattern are resolved as strings, without
+consulting the filesystem, so a `..` that follows a symlink does not
+follow the link the way Bash does. With `link` a symlink to a
+directory elsewhere, `link/../*.js` matches the `*.js` files next to
+`link` here, and the `*.js` files in the link's target in Bash. The
+same applies when the `cwd` itself is reached through a symlink:
+`../*.js` then looks in the directory containing the link, not the
+directory containing its target.
+
 Globby exhibits all of the same pattern semantics as fast-glob,
 (as it is a wrapper around fast-glob). In the benchmarks below,
 the sync `globby` takes about 46% more time than this module, and
