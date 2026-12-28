@@ -748,7 +748,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#reads = []
     this.#onEnd?.()
     for (const w of this.#waiting.splice(0)) {
-      if (this.#failure) {
+      if (this.signal?.aborted) {
+        w.reject(this.signal.reason)
+      } else if (this.#failure) {
         w.reject(this.#failure.er)
         this.#failure = undefined
       } else {
