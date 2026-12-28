@@ -990,14 +990,87 @@ in `tinyglobby`, `fast-glob`, and `globby`, that this module and
   failing to find certain matches.
 - Extglob patterns are allowed to contain `/` characters.
 
-`..` portions of a pattern are resolved as strings, without
-consulting the filesystem, so a `..` that follows a symlink does not
-follow the link the way Bash does. With `link` a symlink to a
-directory elsewhere, `link/../*.js` matches the `*.js` files next to
-`link` here, and the `*.js` files in the link's target in Bash. The
-same applies when the `cwd` itself is reached through a symlink:
-`../*.js` then looks in the directory containing the link, not the
-directory containing its target.
+`..` portions of a pattern are resolved as strings. This module
+does not read the file system to find the parent directory. Bash
+gives each `..` to the file system. The results differ in two
+cases:
+
+- A `..` that comes after a symbolic link does not follow the
+  link. If `link` is a symlink to a directory in some other
+  place, then `link/../*.js` matches the `*.js` files next to
+  `link` here. In Bash, it matches the `*.js` files next to the
+  target of the link. The same applies when the `cwd` option is a
+  path to a symlink: `../*.js` looks in the directory that
+  contains the link, not the directory that contains its target.
+- The portion before a `..` does not have to exist, unless it is
+  a `**`. `nope/../*.js` matches the same files as `*.js` here.
+  In Bash, it matches nothing unless `nope` is a directory.
+
+<details>
+<summary>How <code>..</code> is handled, and why</summary>
+
+This module handles a `..` in two steps:
+
+1. Before the walk starts, each portion that is followed by a
+   `..` is removed from the pattern, together with the `..`. The
+   pattern `a/b/../c` becomes `a/c`, and `*/../x` becomes `x`.
+   The removed portion is never read from the file system. A
+   `**` is not removed in this way.
+2. A `..` that is still in the pattern, at the start or after a
+   `**`, refers to the parent of the current path string. The
+   parent of `/a/link` is always `/a`, even if `link` is a
+   symlink to `/x/y`.
+
+There are a few reasons for this:
+
+- Each file has one path. `*/../x` matches `x` one time, and not
+  one time for each directory.
+- A match can be joined to the `cwd` with `path.resolve()`, which
+  also resolves `..` as a string, and it refers to the file that
+  was found.
+- It is fast. `a/*/../b` does not have to read the `a` directory.
+- It is the same on all platforms. Windows resolves `..` as a
+  string before it reads the file system.
+- It is what `minimatch` does when it tests a path string against
+  the same pattern, and it is what Node's `fs.glob` does.
+- It is what `cd ..` does in Bash by default. After `cd link`, a
+  `cd ..` goes back to the directory that contains `link`.
+
+Bash expands the pattern one portion at a time, and gives each
+path to the file system with the `..` still in it. The file
+system then finds the parent of the directory that the path
+refers to. Thus, in Bash:
+
+- `link/..` is the parent of the directory that `link` points
+  to.
+- The portion before the `..` must be a directory, or a link to
+  a directory.
+- The `..` stays in the results, and there is one result for
+  each path that the pattern expands to.
+
+For example, with these files:
+
+```
+proj/a/
+proj/b/
+proj/local.js
+proj/link -> ../other/dir
+other/dir/
+other/far.js
+```
+
+The results in `proj` are:
+
+| Pattern        | This module | Bash                          |
+| -------------- | ----------- | ----------------------------- |
+| `link/../*.js` | `local.js`  | `link/../far.js`              |
+| `nope/../*.js` | `local.js`  | no match                      |
+| `[ab]/../*.js` | `local.js`  | `a/../local.js b/../local.js` |
+
+To get the Bash result when the `cwd` is a symlink, resolve it
+first, for example with `cwd: fs.realpathSync(cwd)`.
+
+</details>
 
 Globby exhibits all of the same pattern semantics as fast-glob,
 (as it is a wrapper around fast-glob). In the benchmarks below,
