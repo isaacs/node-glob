@@ -50,4 +50,21 @@ describe('trailing slash and symlinks', { skip }, () => {
       assert.deepEqual(sort(glob.globSync(pattern)), sort([...expect]))
     })
   }
+
+  // A leading globstar does not walk into a symlinked directory,
+  // but `**/` still matches the link itself, as `*/` and
+  // `./**/` do. Links to a file, and broken links, do not match.
+  for (const pattern of ['**/', '**/.']) {
+    test(`${pattern} with cwd`, async () => {
+      const expect = ['.', 'dirlink', 'realdir']
+      assert.deepEqual(
+        sort(await glob(pattern, { cwd: dir })),
+        sort([...expect]),
+      )
+      assert.deepEqual(
+        sort(glob.globSync(pattern, { cwd: dir })),
+        sort([...expect]),
+      )
+    })
+  }
 })
