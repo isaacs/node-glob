@@ -68,3 +68,37 @@ describe('trailing slash and symlinks', { skip }, () => {
     })
   }
 })
+
+// `mark` adds a slash to directory matches. A symbolic link to a
+// directory is a directory match (it matches `*/`), so it gets the
+// slash too; links to a file, and broken links, do not.
+describe('mark and symlinks', { skip }, () => {
+  const cases: [string, string[]][] = [
+    [
+      `${dir}/*`,
+      [
+        `${dir}/brokenlink`,
+        `${dir}/dirlink/`,
+        `${dir}/filelink`,
+        `${dir}/realdir/`,
+        `${dir}/realfile`,
+      ],
+    ],
+    [`${dir}/*/`, [`${dir}/dirlink/`, `${dir}/realdir/`]],
+    [`${dir}/dirlink`, [`${dir}/dirlink/`]],
+    [`${dir}/filelink`, [`${dir}/filelink`]],
+    [`${dir}/brokenlink`, [`${dir}/brokenlink`]],
+  ]
+  for (const [pattern, expect] of cases) {
+    test(pattern, async () => {
+      assert.deepEqual(
+        sort(await glob(pattern, { mark: true })),
+        sort([...expect]),
+      )
+      assert.deepEqual(
+        sort(glob.globSync(pattern, { mark: true })),
+        sort([...expect]),
+      )
+    })
+  }
+})

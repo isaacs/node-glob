@@ -309,6 +309,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (
       s?.isSymbolicLink() &&
       (ifDir ||
+        this.opts.mark ||
         (this.opts.follow && this.opts.nodir) ||
         this.#linkDecides(s))
     ) {
@@ -365,6 +366,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (
       s?.isSymbolicLink() &&
       (ifDir ||
+        this.opts.mark ||
         (this.opts.follow && this.opts.nodir) ||
         this.#linkDecides(s))
     ) {
@@ -405,7 +407,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     const abs =
       this.opts.absolute === undefined ? absolute : this.opts.absolute
-    const mark = this.opts.mark && e.isDirectory() ? this.#sep : ''
+    const mark =
+      this.opts.mark &&
+      (e.isDirectory() || !!e.realpathCached()?.isDirectory())
+        ? this.#sep
+        : ''
     // ok, we have what we need!
     const matches = this.matches as (string | Path)[]
     if (this.opts.withFileTypes) {
@@ -466,6 +472,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       !this.#strings ||
       entries.cached(i) ||
       entries.isUnknown(i) ||
+      (opts.mark && entries.isSymbolicLink(i)) ||
       (opts.follow && opts.nodir && entries.isSymbolicLink(i))
     ) {
       return false
@@ -557,6 +564,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
         stat ||
         m.isUnknown() ||
         (ifDir && m.isSymbolicLink()) ||
+        (this.opts.mark && m.isSymbolicLink()) ||
         (follow && nodir && m.isSymbolicLink()) ||
         (m.isSymbolicLink() && this.#linkDecides(m))
       )
