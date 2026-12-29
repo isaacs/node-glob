@@ -156,6 +156,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // The ignore object, if the walk can test a directory entry with
   // Ignore#ignoredPath(), with no Path object.
   #ignoreStrings?: Ignore
+  // Matches whose children are excluded because includeChildMatches
+  // is false, but that no ignore pattern can name: with
+  // windowsPathsNoEscape, a `\` in a pattern is a path separator, so
+  // a pattern can not have a literal `\` in a path portion.
+  #noChildren?: Set<Path>
   #sep: '\\' | '/'
   signal?: AbortSignal
   maxDepth: number
@@ -245,6 +250,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // If the walk can make the relative path from the directory prefix,
   // it does, which is faster than Path#relative().
   #isIgnored(path: Path): boolean {
+    if (this.#inNoChildren(path.parent)) return true
     const ignore = this.#ignore
     if (!(ignore instanceof Ignore) || ignore === this.opts.ignore) {
       return !!ignore?.ignored?.(path)
@@ -284,7 +290,18 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     )
   }
   #childrenIgnored(path: Path): boolean {
-    return !!this.#ignore?.childrenIgnored?.(path)
+    return (
+      this.#inNoChildren(path) || !!this.#ignore?.childrenIgnored?.(path)
+    )
+  }
+  // true if the path, or a directory above it, is in #noChildren
+  #inNoChildren(path?: Path): boolean {
+    const noChildren = this.#noChildren
+    if (!noChildren) return false
+    for (let p = path; p; p = p.parent) {
+      if (noChildren.has(p)) return true
+    }
+    return false
   }
 
   // do the requisite realpath/stat checking, and return the path
@@ -309,6 +326,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (
       s?.isSymbolicLink() &&
       (ifDir ||
+        this.opts.mark ||
         (this.opts.follow && this.opts.nodir) ||
         this.#linkDecides(s))
     ) {
@@ -365,6 +383,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (
       s?.isSymbolicLink() &&
       (ifDir ||
+        this.opts.mark ||
         (this.opts.follow && this.opts.nodir) ||
         this.#linkDecides(s))
     ) {
@@ -396,12 +415,15 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     if (!this.includeChildMatches && this.#ignore?.add) {
       // The path is a literal string, not a pattern.
       const { windowsPathsNoEscape, allowWindowsEscape } = this.opts
-      const ign = escape(e.relativePosix(), {
-        windowsPathsNoEscape:
-          !!windowsPathsNoEscape || allowWindowsEscape === false,
-        magicalBraces: true,
-      })
-      if (ign) {
+      const wpne = !!windowsPathsNoEscape || allowWindowsEscape === false
+      const rel = e.relativePosix()
+      if (wpne && rel.includes('\\')) {
+        ;(this.#noChildren ??= new Set()).add(e)
+      } else if (rel) {
+        const ign = escape(rel, {
+          windowsPathsNoEscape: wpne,
+          magicalBraces: true,
+        })
         this.#ignore.add(`${ign}/**`)
       } else {
         // The relative path of the cwd is empty, and `/**` is every
@@ -413,7 +435,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     const abs =
       this.opts.absolute === undefined ? absolute : this.opts.absolute
-    const mark = this.opts.mark && e.isDirectory() ? this.#sep : ''
+    const mark =
+      this.opts.mark &&
+      (e.isDirectory() || !!e.realpathCached()?.isDirectory())
+        ? this.#sep
+        : ''
     // ok, we have what we need!
     const matches = this.matches as (string | Path)[]
     if (this.opts.withFileTypes) {
@@ -474,6 +500,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       !this.#strings ||
       entries.cached(i) ||
       entries.isUnknown(i) ||
+      (opts.mark && entries.isSymbolicLink(i)) ||
       (opts.follow && opts.nodir && entries.isSymbolicLink(i))
     ) {
       return false
@@ -565,6 +592,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
         stat ||
         m.isUnknown() ||
         (ifDir && m.isSymbolicLink()) ||
+        (this.opts.mark && m.isSymbolicLink()) ||
         (follow && nodir && m.isSymbolicLink()) ||
         (m.isSymbolicLink() && this.#linkDecides(m))
       )
@@ -756,7 +784,9 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#reads = []
     this.#onEnd?.()
     for (const w of this.#waiting.splice(0)) {
-      if (this.#failure) {
+      if (this.signal?.aborted) {
+        w.reject(this.signal.reason)
+      } else if (this.#failure) {
         w.reject(this.#failure.er)
         this.#failure = undefined
       } else {

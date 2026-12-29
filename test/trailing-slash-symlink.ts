@@ -50,4 +50,55 @@ describe('trailing slash and symlinks', { skip }, () => {
       assert.deepEqual(sort(glob.globSync(pattern)), sort([...expect]))
     })
   }
+
+  // A leading globstar does not walk into a symlinked directory,
+  // but `**/` still matches the link itself, as `*/` and
+  // `./**/` do. Links to a file, and broken links, do not match.
+  for (const pattern of ['**/', '**/.']) {
+    test(`${pattern} with cwd`, async () => {
+      const expect = ['.', 'dirlink', 'realdir']
+      assert.deepEqual(
+        sort(await glob(pattern, { cwd: dir })),
+        sort([...expect]),
+      )
+      assert.deepEqual(
+        sort(glob.globSync(pattern, { cwd: dir })),
+        sort([...expect]),
+      )
+    })
+  }
+})
+
+// `mark` adds a slash to directory matches. A symbolic link to a
+// directory is a directory match (it matches `*/`), so it gets the
+// slash too; links to a file, and broken links, do not.
+describe('mark and symlinks', { skip }, () => {
+  const cases: [string, string[]][] = [
+    [
+      `${dir}/*`,
+      [
+        `${dir}/brokenlink`,
+        `${dir}/dirlink/`,
+        `${dir}/filelink`,
+        `${dir}/realdir/`,
+        `${dir}/realfile`,
+      ],
+    ],
+    [`${dir}/*/`, [`${dir}/dirlink/`, `${dir}/realdir/`]],
+    [`${dir}/dirlink`, [`${dir}/dirlink/`]],
+    [`${dir}/filelink`, [`${dir}/filelink`]],
+    [`${dir}/brokenlink`, [`${dir}/brokenlink`]],
+  ]
+  for (const [pattern, expect] of cases) {
+    test(pattern, async () => {
+      assert.deepEqual(
+        sort(await glob(pattern, { mark: true })),
+        sort([...expect]),
+      )
+      assert.deepEqual(
+        sort(glob.globSync(pattern, { mark: true })),
+        sort([...expect]),
+      )
+    })
+  }
 })

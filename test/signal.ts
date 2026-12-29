@@ -87,6 +87,17 @@ test('abort iterate while next() waits', async () => {
   await assert.rejects(res, { message: yeet.message })
 })
 
+test('abort iterate rejects all pending next() calls', async () => {
+  const ac = new AbortController()
+  const s = globIterate('*', { cwd, signal: ac.signal })
+  const results = Promise.allSettled([s.next(), s.next()])
+  ac.abort(yeet)
+  assert.deepEqual(await results, [
+    { status: 'rejected', reason: yeet },
+    { status: 'rejected', reason: yeet },
+  ])
+})
+
 test('pre abort sync iterate', () => {
   const ac = new AbortController()
   ac.abort(yeet)

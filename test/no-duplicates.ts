@@ -27,6 +27,14 @@ const optionSets = [{}, { follow: true }, { dot: true, nodir: true }]
 const dupes = (results: string[]) =>
   results.filter((r, i) => results.indexOf(r) !== i)
 
+// With follow, the walk goes around the symlink cycle until a file
+// system call fails. The sync and async walks make different calls,
+// and the calls do not all fail at the same depth on all systems, so
+// only compare the paths that are well short of that depth.
+const maxParts = 30
+const shallow = (results: string[]) =>
+  results.filter(r => r.split(/[\\/]/).length <= maxParts).sort()
+
 // each test does about 2,400 walks, which takes more than the default
 // time limit on a slow machine
 const timeout = 30_000
@@ -40,7 +48,7 @@ for (const options of optionSets) {
       assert.deepEqual(dupes(sync), [], `sync ${p}`)
       const async = await glob(p, opt)
       assert.deepEqual(dupes(async), [], `async ${p}`)
-      assert.deepEqual(async.sort(), sync.sort(), `same results ${p}`)
+      assert.deepEqual(shallow(async), shallow(sync), `same results ${p}`)
       // more than one pattern, with the same prefix and with others
       const next = patterns[(i * 7 + 1) % patterns.length] as string
       for (const set of [
