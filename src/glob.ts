@@ -345,7 +345,7 @@ export interface GlobOptions {
   includeChildMatches?: boolean
 
   /**
-   * max number of `{...}` patterns to expand. Default `1_000`.
+   * max number of `{...}` patterns to expand. Default `10_000`.
    *
    * Note: this is much less than minimatch's default of `100_000`,
    * because Glob has higher memory requirements due to walking
@@ -392,6 +392,7 @@ export type FileTypes<Opts> = Opts extends GlobOptionsWithFileTypesTrue
  */
 export class Glob<Opts extends GlobOptions> implements GlobOptions {
   absolute?: boolean
+  braceExpandMax: number
   cwd: string
   root?: string
   dot: boolean
@@ -407,8 +408,10 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
   nodir: boolean
   noext: boolean
   noglobstar: boolean
+  normalize?: boolean | Form
   pattern: string[] | ReadonlyArray<string>
   platform: NodeJS.Platform
+  posix?: boolean
   realpath: boolean
   scurry: PathScurry
   stat: boolean
@@ -456,9 +459,12 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
     }
     this.cwd = cwd || ''
     this.root = opts.root
+    this.braceExpandMax = opts.braceExpandMax ?? 10_000
     this.magicalBraces = !!opts.magicalBraces
     this.nobrace = !!opts.nobrace
     this.noext = !!opts.noext
+    this.normalize = opts.normalize
+    this.posix = opts.posix
     this.realpath = !!opts.realpath
     this.absolute = opts.absolute
     this.includeChildMatches = opts.includeChildMatches !== false
@@ -529,8 +535,8 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
       this.platform === 'darwin' || this.platform === 'win32'
 
     const mmo: MinimatchOptions = {
-      braceExpandMax: 10_000,
       ...opts,
+      braceExpandMax: this.braceExpandMax,
       dot: this.dot,
       matchBase: this.matchBase,
       nobrace: this.nobrace,
