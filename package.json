@@ -81,7 +81,7 @@
     "benchclean": "node benchclean.cjs"
   },
   "dependencies": {
-    "minimatch": "^11.0.30",
+    "minimatch": "^11.0.31",
     "path-scurry": "^4.1.8"
   },
   "devDependencies": {
@@ -91,7 +91,7 @@
     "mkdirp": "^3.0.1",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
-    "rimraf": "^6.1.6",
+    "rimraf": "^6.1.7",
     "tshy": "^5.1.0",
     "ubqtest": "^2.1.0"
   },
