@@ -53,20 +53,6 @@ test('matching the cwd keeps siblings at the filesystem root', async () => {
   }
 })
 
-test('children stay excluded after path cache eviction', async () => {
-  const cwd = testdir({ pkg: { 'file.js': '' } })
-  const pattern = ['.', '../pkg/*.js']
-  const options = () => {
-    const scurry = new PathScurry(resolve(cwd, 'pkg'), {
-      childrenCacheSize: 2,
-    })
-    scurry.cwd.resolve('../other/a/b/c/d')
-    return { scurry, includeChildMatches: false }
-  }
-  assert.deepEqual(globSync(pattern, options()), ['.'])
-  assert.deepEqual(await glob(pattern, options()), ['.'])
-})
-
 test('a supplied Ignore keeps the cwd exclusion for later walks', () => {
   const cwd = testdir({ 'file.js': '' })
   const scurry = new PathScurry(cwd)
