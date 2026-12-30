@@ -171,13 +171,18 @@ export class Ignore implements IgnoreLike {
     return this.ignoredPath(
       this.relative.length ? p.relative() : '',
       this.absolute.length ? p.fullpath() : '',
-      // an unknown type, or a link whose target is not known yet,
-      // is tested as if it were a directory
+      // A link counts as a directory only once its resolved target
+      // is known to be one (same isDir as the walk's ignoredPath()
+      // calls); unresolved links are resolved before the final
+      // ignore test via hasDirOnly. Other unknown Paths are tested
+      // as directories, as ignoredPath() documents.
       p.isDirectory()
         ? true
-        : p.isSymbolicLink() || p.isUnknown()
-          ? p.realpathCached()?.isDirectory()
-          : false,
+        : p.isSymbolicLink()
+          ? !!p.realpathCached()?.isDirectory()
+          : p.isUnknown()
+            ? undefined
+            : false,
     )
   }
 

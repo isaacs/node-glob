@@ -61,6 +61,28 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
       assert.deepEqual(sort(globSync(pattern, opts)), sort([...expect]))
     })
   }
+  for (const [pattern, ignore, expect] of literal) {
+    test(`${pattern} Ignore instance: ${ignore}`, async () => {
+      const opts = {
+        cwd,
+        ignore: new Ignore([ignore], {}, new PathScurry(cwd).cwd),
+      }
+      assert.deepEqual(sort(await glob(pattern, opts)), sort([...expect]))
+      assert.deepEqual(sort(globSync(pattern, opts)), sort([...expect]))
+    })
+  }
+  test('Ignore#ignored leaves a broken link unignored after failed realpath', async () => {
+    const scurry = new PathScurry(cwd)
+    const broken = scurry.cwd.resolve('brokenlink')
+    broken.lstatSync()
+    const ign = new Ignore(['brokenlink/', 'brokenlink/.'], {}, scurry.cwd)
+    // a link is not a directory until its target is known to be one
+    assert.equal(ign.ignored(broken), false)
+    assert.equal(await broken.realpath(), undefined)
+    assert.equal(ign.ignored(broken), false)
+    assert.equal(broken.realpathSync(), undefined)
+    assert.equal(ign.ignored(broken), false)
+  })
   test('a custom ignore object with hasDirOnly gets resolved links', async () => {
     const ignore = {
       hasDirOnly: true,
@@ -69,8 +91,8 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
     }
     const expect = ['brokenlink', 'filelink', 'realdir', 'realfile']
     const opts = { cwd, ignore }
-    assert.deepEqual(sort(await glob('*', opts)), expect)
-    assert.deepEqual(sort(globSync('*', opts)), expect)
+    assert.deepEqual(sort(await glob('*', opts)), sort([...expect]))
+    assert.deepEqual(sort(globSync('*', opts)), sort([...expect]))
   })
   test('Ignore#ignored with a resolved link', () => {
     const scurry = new PathScurry(cwd)
@@ -87,6 +109,14 @@ describe('ignore patterns with a trailing slash', { skip }, () => {
   for (const [ignore, expect] of cases) {
     test(`ignore: ${ignore}`, async () => {
       const opts = { cwd, ignore }
+      assert.deepEqual(sort(await glob('*', opts)), sort([...expect]))
+      assert.deepEqual(sort(globSync('*', opts)), sort([...expect]))
+    })
+    test(`ignore as an Ignore instance: ${ignore}`, async () => {
+      const opts = {
+        cwd,
+        ignore: new Ignore([ignore], {}, new PathScurry(cwd).cwd),
+      }
       assert.deepEqual(sort(await glob('*', opts)), sort([...expect]))
       assert.deepEqual(sort(globSync('*', opts)), sort([...expect]))
     })
