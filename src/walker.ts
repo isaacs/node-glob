@@ -419,12 +419,18 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       const rel = e.relativePosix()
       if (wpne && rel.includes('\\')) {
         ;(this.#noChildren ??= new Set()).add(e)
-      } else {
+      } else if (rel) {
         const ign = escape(rel, {
           windowsPathsNoEscape: wpne,
           magicalBraces: true,
         })
         this.#ignore.add(`${ign}/**`)
+      } else {
+        // The relative path of the cwd is empty, and `/**` is every
+        // path below the root. A child of the cwd has a relative
+        // path that does not start with `/` or `..`.
+        this.#ignore.add('*')
+        this.#ignore.add('*/**')
       }
     }
     const abs =
