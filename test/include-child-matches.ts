@@ -1,3 +1,4 @@
+import { symlinkSync } from 'fs'
 import { memfs } from 'memfs'
 import { resolve } from 'path'
 import { PathScurry, type FSOption } from 'path-scurry'
@@ -167,3 +168,42 @@ test('a backslash in a matched path is literal', { skip }, async () => {
     assert.deepEqual(globSync(['*b', 'plain/l*'], real), ['a\\b'], msg)
   }
 })
+
+// GHSA-wrmj-w8jm-xw4g: the pattern `/**` for the children of the cwd
+// was rooted at the `root` option, so with a root that is not the
+// cwd, the children of the cwd were still matched.
+test('matching the cwd excludes its children with another root', async () => {
+  const dir = testdir({
+    work: { 'child.txt': '', sub: { 'deep.txt': '' } },
+    other: { 'x.txt': '' },
+  })
+  const cwd = resolve(dir, 'work')
+  for (const root of [resolve(dir, 'other'), resolve(cwd, 'sub')]) {
+    const o = { cwd, root, posix: true, includeChildMatches: false }
+    for (const pattern of [
+      ['.', 'child.txt', 'sub/deep.txt'],
+      ['.', '**/*'],
+    ]) {
+      assert.deepEqual(globSync(pattern, o), ['.'])
+      assert.deepEqual(await glob(pattern, o), ['.'])
+    }
+  }
+})
+
+test(
+  'matching the cwd through a link excludes its children',
+  { skip },
+  () => {
+    const dir = testdir({ work: { 'child.txt': '' }, other: {} })
+    const cwd = resolve(dir, 'work')
+    symlinkSync('.', resolve(cwd, 'self'))
+    const o = {
+      cwd,
+      root: resolve(dir, 'other'),
+      posix: true,
+      realpath: true,
+      includeChildMatches: false,
+    }
+    assert.deepEqual(globSync(['self', 'child.txt'], o), ['.'])
+  },
+)
