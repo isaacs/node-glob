@@ -269,6 +269,17 @@ describe('errors thrown by a custom ignore', () => {
     assert.deepEqual(await s.next(), { value: undefined, done: true })
   })
 
+  test('iterate rejects all waiting reads on failure', async () => {
+    const cwd = testdir({ abcdef: '' })
+    const s = globIterate('./*', { cwd, ignore })
+    const results = await Promise.allSettled([s.next(), s.next()])
+    assert.deepEqual(results, [
+      { status: 'rejected', reason: thrown },
+      { status: 'rejected', reason: thrown },
+    ])
+    assert.deepEqual(await s.next(), { value: undefined, done: true })
+  })
+
   test('iterateSync', () => {
     const s = globIterateSync('./*', { cwd, ignore })
     assert.throws(() => s.next(), er)

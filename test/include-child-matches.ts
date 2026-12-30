@@ -127,8 +127,11 @@ test('magic characters in a matched path are literal', async () => {
 
 // GHSA-c239-qjhw-c3qg: with windowsPathsNoEscape, a `\` in a pattern
 // is a path separator, so no ignore pattern can name a POSIX entry
-// that has a `\` in its name.
-test('a backslash in a matched path is literal on posix', async () => {
+// that has a `\` in its name. On a Windows host, memfs makes each
+// `\` in a file name a path separator, so the fixture has no such
+// entry there.
+const skip = process.platform === 'win32' && 'skip on windows'
+test('a backslash in a matched path is literal', { skip }, async () => {
   const { fs } = memfs({
     '/app/plain/child.txt': '',
     '/app/a\\b/child.txt': '',
