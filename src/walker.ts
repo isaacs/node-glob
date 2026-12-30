@@ -434,7 +434,17 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // this keeps the relative path of the last directory.
   #relative(e: Path): string {
     const p = e.parent
-    const pre = p && this.#relativePrefix(p)
+    // path-scurry's root Path reports its name from relative(), which is
+    // an absolute path ('/' or 'C:\\') rather than the path from cwd, so
+    // handle the root and its children explicitly.
+    if (!p || !p.parent) {
+      const up = Array.from(
+        { length: this.path.depth() },
+        () => '..',
+      ).join(this.#sep)
+      return p ? (up ? up + this.#sep : '') + e.name : up
+    }
+    const pre = this.#relativePrefix(p)
     return pre !== undefined
       ? pre + e.name
       : this.opts.posix
