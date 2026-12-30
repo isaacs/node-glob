@@ -24,6 +24,10 @@ const defaultPlatform: NodeJS.Platform =
     ? process.platform
     : 'linux'
 
+// Literal path portions need a matcher only on case-sensitive platforms.
+export const nocaseMagicOnly = (platform = defaultPlatform) =>
+  platform === 'darwin' || platform === 'win32'
+
 /**
  * A `GlobOptions` object may be provided to any of the exported methods, and
  * must be provided to the `Glob` constructor.
@@ -531,9 +535,6 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
     // we need to use regexps instead of strings for non-magic
     // path portions, because statting `aBc` won't return results
     // for the file `AbC` for example.
-    const nocaseMagicOnly =
-      this.platform === 'darwin' || this.platform === 'win32'
-
     const mmo: MinimatchOptions = {
       ...opts,
       braceExpandMax: this.braceExpandMax,
@@ -542,7 +543,7 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
       nobrace: this.nobrace,
       // default nocase based on platform
       nocase: this.nocase,
-      nocaseMagicOnly,
+      nocaseMagicOnly: nocaseMagicOnly(this.platform),
       nocomment: true,
       noext: this.noext,
       nonegate: true,
