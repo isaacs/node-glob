@@ -194,6 +194,12 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   #limit = Infinity
   // count of async readdir and match calls in flight
   #pending = 0
+  // async match checks in flight. With includeChildMatches false,
+  // a match adds the ignore pattern that excludes its children when
+  // it is emitted, so no step, directory read, or entries run until
+  // the checks in flight have finished. They wait in #deferred.
+  #pendingMatches = 0
+  #deferred: (() => void)[] = []
   #pumping = false
   #ended = false
   #failure?: { er: unknown }
@@ -604,6 +610,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     } else {
       if (!m.isUnknown() && this.#ignored(m)) return
       this.#pending++
+      if (!this.includeChildMatches) this.#pendingMatches++
       this.match(m, absolute, ifDir).then(this.#onMatch, this.#fail)
     }
   }
@@ -702,6 +709,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     processor: Processor,
     sync: boolean,
   ) {
+    if (!sync && this.#pendingMatches) {
+      this.#deferred.push(() => this.#read(t, patterns, processor, sync))
+      return
+    }
     if (!this.#shouldRead(t)) return
     if (sync) {
       this.#entries(t.readdirLazySync(), patterns, processor, true)
@@ -782,6 +793,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#processors = []
     this.#matched = []
     this.#reads = []
+    this.#deferred = []
     this.#onEnd?.()
     const failure = this.#failure
     for (const w of this.#waiting.splice(0)) {
@@ -812,6 +824,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
 
   #onMatch = () => {
     this.#pending--
+    if (this.#pendingMatches) this.#pendingMatches--
     this.#pump()
   }
 
@@ -823,12 +836,28 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#pending--
     if (this.#ended) return
     if (this.signal?.aborted) return this.#fail(this.signal.reason)
+    if (this.#pendingMatches) {
+      // #pump() runs this when the match checks have finished, and
+      // only while the walk has not ended or aborted
+      this.#deferred.push(() =>
+        this.#entriesChecked(entries, patterns, processor),
+      )
+      return
+    }
+    this.#entriesChecked(entries, patterns, processor)
+    this.#pump()
+  }
+
+  #entriesChecked(
+    entries: DirEntries,
+    patterns: Pattern[],
+    processor: Processor,
+  ) {
     try {
       this.#entries(entries, patterns, processor, false)
     } catch (er) {
       return this.#fail(er)
     }
-    this.#pump()
   }
 
   // Give matches to the next() calls that wait for them, and run steps
@@ -848,6 +877,12 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
           this.#waiting.shift()?.resolve(this.#take())
         }
         if (this.matches.length - this.#taken >= this.#limit) break
+        if (this.#pendingMatches) break
+        const deferred = this.#deferred.shift()
+        if (deferred) {
+          deferred()
+          continue
+        }
         if (!this.#step(false)) break
       }
     } catch (er) {

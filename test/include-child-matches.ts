@@ -167,3 +167,19 @@ test('a backslash in a matched path is literal', { skip }, async () => {
     assert.deepEqual(globSync(['*b', 'plain/l*'], real), ['a\\b'], msg)
   }
 })
+
+// The match of a symbolic link is checked asynchronously, so its
+// children must not be matched before that check adds the ignore
+// pattern that excludes them.
+test(
+  'children of a matched symbolic link are excluded',
+  { skip: process.platform === 'win32' && 'skip on windows' },
+  async () => {
+    const { symlinkSync } = await import('fs')
+    const cwd = testdir({ realdir: { child: '', sub: { deep: '' } } })
+    symlinkSync('realdir', `${cwd}/dirlink`)
+    const o = { cwd, posix: true, includeChildMatches: false }
+    assert.deepEqual(await glob('dirlink/**', o), ['dirlink'])
+    assert.deepEqual(globSync('dirlink/**', o), ['dirlink'])
+  },
+)
