@@ -777,11 +777,12 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     this.#matched = []
     this.#reads = []
     this.#onEnd?.()
+    const failure = this.#failure
     for (const w of this.#waiting.splice(0)) {
       if (this.signal?.aborted) {
         w.reject(this.signal.reason)
-      } else if (this.#failure) {
-        w.reject(this.#failure.er)
+      } else if (failure) {
+        w.reject(failure.er)
         this.#failure = undefined
       } else {
         w.resolve(DONE)
