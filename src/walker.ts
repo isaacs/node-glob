@@ -118,6 +118,17 @@ const matchEachPathOnce = (patterns: Pattern[]): boolean => {
   return true
 }
 
+// A trailing slash or dot names the directory itself, and ** can
+// match zero portions. None of these requires reading the directory.
+const matchesSelf = (pattern: Pattern): boolean => {
+  for (let p: Pattern | null = pattern; p; p = p.rest()) {
+    if (p.pattern() !== '' && p.pattern() !== '.' && !p.isGlobstar()) {
+      return false
+    }
+  }
+  return true
+}
+
 type Waiting<T> = {
   resolve: (r: IteratorResult<T, undefined>) => void
   reject: (er: unknown) => void
@@ -679,7 +690,17 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     const processor = this.#processors.pop() as Processor
     const matched = this.#matched.pop()
     const reads = this.#reads.pop()
-    if (this.#childrenIgnored(target)) return true
+    if (this.#childrenIgnored(target)) {
+      if (!reads && !matched) {
+        for (const p of patterns) {
+          if (matchesSelf(p)) {
+            processor.matches.add(target, p.isAbsolute(), true)
+          }
+        }
+        this.#matchAll(processor, sync)
+      }
+      return true
+    }
     if (reads) {
       this.#read(target, patterns, processor, sync)
       return true
