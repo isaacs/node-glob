@@ -65,3 +65,21 @@ test('ignore', async () => {
     '//HOST/SHARE/b/x',
   ])
 })
+
+// the share has no common ancestor with the cwd, so the relative
+// path is absolute, and gets no .\ before it
+test('dotRelative', async () => {
+  const opts = {
+    platform: 'win32',
+    absolute: false,
+    dotRelative: true,
+    scurry: scurry(),
+  } as const
+  const expect = ['\\\\HOST\\SHARE\\a\\x', '\\\\HOST\\SHARE\\b\\x']
+  assert.deepEqual(globSync('//host/share/*/x', opts).sort(), expect)
+  assert.deepEqual((await glob('//host/share/*/x', opts)).sort(), expect)
+  // the root itself, with a mark
+  assert.deepEqual(globSync('//host/share/', { ...opts, mark: true }), [
+    '\\\\HOST\\SHARE\\',
+  ])
+})

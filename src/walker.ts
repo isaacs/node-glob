@@ -4,6 +4,7 @@
  *
  * @module
  */
+import { posix, win32 } from 'node:path'
 import type { Form } from 'minimatch'
 import { escape } from 'minimatch'
 import type { DirEntries, Path } from 'path-scurry'
@@ -435,8 +436,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     const abs =
       this.opts.absolute === undefined ? absolute : this.opts.absolute
+    // the path of a root already ends with the separator
     const mark =
       this.opts.mark &&
+      e.parent &&
       (e.isDirectory() || !!e.realpathCached()?.isDirectory())
         ? this.#sep
         : ''
@@ -449,12 +452,21 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       matches.push(abs + mark)
     } else {
       const rel = this.#relative(e)
-      const pre =
-        this.opts.dotRelative && !rel.startsWith(`..${this.#sep}`)
-          ? `.${this.#sep}`
-          : ''
-      matches.push(!rel ? `.${mark}` : pre + rel + mark)
+      matches.push(!rel ? `.${mark}` : this.#dot(rel) + rel + mark)
     }
+  }
+
+  // The `./` to put before a relative path with the dotRelative
+  // option. The relative path of an entry is absolute if the root is
+  // its nearest common ancestor with the cwd, and then a `./` would
+  // make it a path below the cwd.
+  #dot(rel: string): string {
+    const { isAbsolute } = this.opts.platform === 'win32' ? win32 : posix
+    return this.opts.dotRelative &&
+      !rel.startsWith(`..${this.#sep}`) &&
+      !isAbsolute(rel)
+      ? `.${this.#sep}`
+      : ''
   }
 
   // The same string as e.relative(), or e.relativePosix() with the
@@ -540,11 +552,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       this.matches.push((full + mark) as Result<O>)
       return true
     }
-    const dot =
-      opts.dotRelative && !rel.startsWith(`..${this.#sep}`)
-        ? `.${this.#sep}`
-        : ''
-    this.matches.push((dot + rel + mark) as Result<O>)
+    this.matches.push((this.#dot(rel) + rel + mark) as Result<O>)
     return true
   }
 

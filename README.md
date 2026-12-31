@@ -354,7 +354,8 @@ share the previously loaded cache.
   `'foo/bar'`.
 
   Relative patterns starting with `'../'` are not prepended with
-  `./`, even if this option is set.
+  `./`, even if this option is set. An absolute path is never
+  prepended with `./`.
 
 - `mark` Add a `/` character to directory matches. Note that this
   requires additional stat calls.
@@ -488,6 +489,11 @@ share the previously loaded cache.
   By default, when this option is not set, absolute paths are
   returned for patterns that are absolute, and otherwise paths
   are returned that are relative to the `cwd` setting.
+
+  If the nearest common ancestor of a match and the `cwd` is the
+  root, then the path is returned as an absolute path, also when
+  this option is `false`. For example, with a `cwd` of `/a/b`,
+  the pattern `../../etc` returns `/etc`.
 
   This does _not_ make an extra system call to get the realpath,
   it only does string path resolution.
