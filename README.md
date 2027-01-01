@@ -578,6 +578,15 @@ share the previously loaded cache.
 > in indeterminate order, it's possible that a match will already
 > be added before its ancestor, if multiple or braced patterns
 > are used.
+>
+> In an async walk, this can also happen with a single pattern.
+> Some matches need an async file system call before they are
+> added, for example a symbolic link that a `**` can only match
+> if it points at a directory. The walk can match the children
+> of that entry before the call returns. For example,
+> `glob('link/**', { includeChildMatches: false })` can return
+> `link/child` along with `link`, where `globSync()` returns only
+> `link`.
 
 - `braceExpandMax` number, defaults to `10_000`. This is the
   maximum number of `{x,y,...}` patterns to expand. It is very
