@@ -1,5 +1,6 @@
 import { Minimatch } from 'minimatch'
 import { type GlobOptions, nocaseMagicOnly } from './glob.js'
+import { bare, ownOptions } from './options.js'
 
 /**
  * Return true if the patterns provided contain any magic glob characters,
@@ -16,13 +17,13 @@ export const hasMagic = (
   pattern: string | string[],
   options: GlobOptions = {},
 ): boolean => {
-  const matchOptions = {
-    ...options,
+  options = ownOptions(options)
+  const matchOptions = bare(options, {
     nocase: options.nocase ?? options.scurry?.nocase,
     nocaseMagicOnly: nocaseMagicOnly(options.platform),
     nocomment: true,
     nonegate: true,
-  }
+  })
   for (const p of Array.isArray(pattern) ? pattern : [pattern]) {
     if (new Minimatch(p, matchOptions).hasMagic()) return true
   }

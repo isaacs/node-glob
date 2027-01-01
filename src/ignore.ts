@@ -6,6 +6,7 @@
 import type { MinimatchOptions } from 'minimatch'
 import { escape, Minimatch } from 'minimatch'
 import type { Path } from 'path-scurry'
+import { bare, ownOptions } from './options.js'
 import { Pattern } from './pattern.js'
 import type { GlobWalkerOpts } from './walker.js'
 
@@ -53,9 +54,8 @@ export class Ignore implements IgnoreLike {
    * the root of `cwd`, the same as non-ignored patterns. If `cwd` is
    * not provided, they start at `/`.
    */
-  constructor(
-    ignored: string[],
-    {
+  constructor(ignored: string[], opts: GlobWalkerOpts, cwd?: Path) {
+    const {
       nobrace,
       nocase,
       noext,
@@ -63,20 +63,17 @@ export class Ignore implements IgnoreLike {
       normalize,
       platform = defaultPlatform,
       root,
-      windowsPathsNoEscape,
+      windowsPathsNoEscape: wpne,
       allowWindowsEscape,
       braceExpandMax = 10_000,
-    }: GlobWalkerOpts,
-    cwd?: Path,
-  ) {
+    } = ownOptions(opts)
     this.relative = []
     this.absolute = []
     this.relativeChildren = []
     this.absoluteChildren = []
     this.platform = platform
-    windowsPathsNoEscape =
-      !!windowsPathsNoEscape || allowWindowsEscape === false
-    this.mmopts = {
+    const windowsPathsNoEscape = !!wpne || allowWindowsEscape === false
+    this.mmopts = bare({
       braceExpandMax,
       dot: true,
       nobrace,
@@ -89,7 +86,7 @@ export class Ignore implements IgnoreLike {
       nocomment: true,
       nonegate: true,
       windowsPathsNoEscape,
-    }
+    })
     const fullRoot = cwd?.resolve(root ?? '/').fullpath() ?? '/'
     // `\` is a path separator on Windows only. On other platforms it
     // is a normal character in a file name.
@@ -97,9 +94,10 @@ export class Ignore implements IgnoreLike {
       platform === 'win32' ? fullRoot.replace(/\\/g, '/') : fullRoot
     // Escape with `\`, because the `[]` form that
     // `windowsPathsNoEscape` uses cannot write a literal `\`.
-    this.slashRoot = escape(slashRoot.replace(/\/$/, ''), {
-      magicalBraces: true,
-    })
+    this.slashRoot = escape(
+      slashRoot.replace(/\/$/, ''),
+      bare({ magicalBraces: true }),
+    )
     for (const ign of ignored) this.add(ign)
   }
 
@@ -147,11 +145,10 @@ export class Ignore implements IgnoreLike {
       // was escaped in the pattern, as in `x\{a,b\}`, and is a
       // literal character. Expand no braces in this parse, or the
       // pattern matches `xa` and `xb` in place of `x{a,b}`.
-      const m = new Minimatch(glob, {
-        ...this.mmopts,
-        windowsPathsNoEscape: false,
-        nobrace: true,
-      })
+      const m = new Minimatch(
+        glob,
+        bare(this.mmopts, { windowsPathsNoEscape: false, nobrace: true }),
+      )
       const children = globParts[globParts.length - 1] === '**'
       const last = globParts[globParts.length - 1]
       if (last === '' || last === '.' || last === '**') {

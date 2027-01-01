@@ -9,6 +9,7 @@ import {
   PathScurryWin32,
 } from 'path-scurry'
 import type { IgnoreLike } from './ignore.js'
+import { bare, ownOptions } from './options.js'
 import { Pattern } from './pattern.js'
 import { GlobWalker } from './walker.js'
 
@@ -425,7 +426,8 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
   includeChildMatches: boolean
 
   /**
-   * The options provided to the constructor.
+   * The options provided to the constructor, as an object with no
+   * prototype.
    */
   opts: Opts
 
@@ -449,6 +451,7 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
   constructor(pattern: string | string[], opts: Opts) {
     // ubq: not measured: the types require opts
     if (!opts) throw new TypeError('glob options required')
+    opts = ownOptions(opts)
     this.withFileTypes = !!opts.withFileTypes as FileTypes<Opts>
     this.signal = opts.signal
     this.follow = !!opts.follow
@@ -505,7 +508,7 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
     this.pattern = p
 
     this.platform = opts.platform || defaultPlatform
-    this.opts = { ...opts, platform: this.platform }
+    this.opts = bare(opts, { platform: this.platform })
     if (cwd !== inputCwd) this.opts.cwd = cwd
     if (opts.scurry) {
       this.scurry = opts.scurry
@@ -524,10 +527,10 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
             : opts.platform
               ? PathScurryPosix
               : PathScurry
-      this.scurry = new Scurry(this.cwd, {
-        nocase: opts.nocase,
-        fs: opts.fs,
-      })
+      this.scurry = new Scurry(
+        this.cwd,
+        bare({ nocase: opts.nocase, fs: opts.fs }),
+      )
     }
     this.nocase = this.scurry.nocase
 
@@ -535,8 +538,7 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
     // we need to use regexps instead of strings for non-magic
     // path portions, because statting `aBc` won't return results
     // for the file `AbC` for example.
-    const mmo: MinimatchOptions = {
-      ...opts,
+    const mmo: MinimatchOptions = bare(opts, {
       braceExpandMax: this.braceExpandMax,
       dot: this.dot,
       matchBase: this.matchBase,
@@ -550,7 +552,7 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
       optimizationLevel: 2,
       platform: this.platform,
       windowsPathsNoEscape: this.windowsPathsNoEscape,
-    }
+    })
 
     const mms = this.pattern.map(p => new Minimatch(p, mmo))
     const [matchSet, globParts] = mms.reduce(
@@ -578,16 +580,19 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
     // coerce them into the right shape.  It will have already called
     // realpath() if the option was set to do so, so we know that's cached.
     // start out knowing the cwd, at least
-    return await new GlobWalker(this.patterns, this.scurry.cwd, {
-      ...this.opts,
-      maxDepth:
-        this.maxDepth !== Infinity
-          ? this.maxDepth + this.scurry.cwd.depth()
-          : Infinity,
-      platform: this.platform,
-      nocase: this.nocase,
-      includeChildMatches: this.includeChildMatches,
-    }).walk()
+    return await new GlobWalker(
+      this.patterns,
+      this.scurry.cwd,
+      bare(this.opts, {
+        maxDepth:
+          this.maxDepth !== Infinity
+            ? this.maxDepth + this.scurry.cwd.depth()
+            : Infinity,
+        platform: this.platform,
+        nocase: this.nocase,
+        includeChildMatches: this.includeChildMatches,
+      }),
+    ).walk()
   }
 
   /**
@@ -595,16 +600,19 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
    */
   walkSync(): Results<Opts>
   walkSync(): (string | Path)[] {
-    return new GlobWalker(this.patterns, this.scurry.cwd, {
-      ...this.opts,
-      maxDepth:
-        this.maxDepth !== Infinity
-          ? this.maxDepth + this.scurry.cwd.depth()
-          : Infinity,
-      platform: this.platform,
-      nocase: this.nocase,
-      includeChildMatches: this.includeChildMatches,
-    }).walkSync()
+    return new GlobWalker(
+      this.patterns,
+      this.scurry.cwd,
+      bare(this.opts, {
+        maxDepth:
+          this.maxDepth !== Infinity
+            ? this.maxDepth + this.scurry.cwd.depth()
+            : Infinity,
+        platform: this.platform,
+        nocase: this.nocase,
+        includeChildMatches: this.includeChildMatches,
+      }),
+    ).walkSync()
   }
 
   /**
@@ -613,16 +621,19 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
    */
   iterateSync(): IterableIterator<Result<Opts>>
   iterateSync(): IterableIterator<string | Path> {
-    return new GlobWalker(this.patterns, this.scurry.cwd, {
-      ...this.opts,
-      maxDepth:
-        this.maxDepth !== Infinity
-          ? this.maxDepth + this.scurry.cwd.depth()
-          : Infinity,
-      platform: this.platform,
-      nocase: this.nocase,
-      includeChildMatches: this.includeChildMatches,
-    }).iterateSync()
+    return new GlobWalker(
+      this.patterns,
+      this.scurry.cwd,
+      bare(this.opts, {
+        maxDepth:
+          this.maxDepth !== Infinity
+            ? this.maxDepth + this.scurry.cwd.depth()
+            : Infinity,
+        platform: this.platform,
+        nocase: this.nocase,
+        includeChildMatches: this.includeChildMatches,
+      }),
+    ).iterateSync()
   }
   [Symbol.iterator]() {
     return this.iterateSync()
@@ -634,16 +645,19 @@ export class Glob<Opts extends GlobOptions> implements GlobOptions {
    */
   iterate(): AsyncIterableIterator<Result<Opts>>
   iterate(): AsyncIterableIterator<string | Path> {
-    return new GlobWalker(this.patterns, this.scurry.cwd, {
-      ...this.opts,
-      maxDepth:
-        this.maxDepth !== Infinity
-          ? this.maxDepth + this.scurry.cwd.depth()
-          : Infinity,
-      platform: this.platform,
-      nocase: this.nocase,
-      includeChildMatches: this.includeChildMatches,
-    }).iterate()
+    return new GlobWalker(
+      this.patterns,
+      this.scurry.cwd,
+      bare(this.opts, {
+        maxDepth:
+          this.maxDepth !== Infinity
+            ? this.maxDepth + this.scurry.cwd.depth()
+            : Infinity,
+        platform: this.platform,
+        nocase: this.nocase,
+        includeChildMatches: this.includeChildMatches,
+      }),
+    ).iterate()
   }
   [Symbol.asyncIterator]() {
     return this.iterate()

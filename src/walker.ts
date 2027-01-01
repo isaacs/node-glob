@@ -11,6 +11,7 @@ import type { DirEntries, Path } from 'path-scurry'
 import { ITERATE_BUFFER } from 'path-scurry'
 import type { IgnoreLike } from './ignore.js'
 import { Ignore } from './ignore.js'
+import { bare } from './options.js'
 
 // XXX can we somehow make it so that it NEVER processes a given path more than
 // once, enough that the match set tracking is no longer needed?  that'd speed
@@ -421,10 +422,10 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
       if (wpne && rel.includes('\\')) {
         ;(this.#noChildren ??= new Set()).add(e)
       } else if (rel) {
-        const ign = escape(rel, {
-          windowsPathsNoEscape: wpne,
-          magicalBraces: true,
-        })
+        const ign = escape(
+          rel,
+          bare({ windowsPathsNoEscape: wpne, magicalBraces: true }),
+        )
         this.#ignore.add(`${ign}/**`)
       } else {
         // The relative path of the cwd is empty, and `/**` is every

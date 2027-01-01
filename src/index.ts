@@ -8,6 +8,7 @@ import type {
 } from './glob.js'
 import { Glob } from './glob.js'
 import { hasMagic } from './has-magic.js'
+import { bare, ownOptions } from './options.js'
 
 export { unescape } from 'minimatch'
 
@@ -21,12 +22,17 @@ export { unescape } from 'minimatch'
  * `nobrace` is set (so they are not magic) or when
  * `magicalBraces: false` is passed explicitly.
  */
-export const escape = (pattern: string, options: GlobOptions = {}) =>
-  minimatchEscape(pattern, {
-    windowsPathsNoEscape: options.windowsPathsNoEscape,
-    allowWindowsEscape: options.allowWindowsEscape,
-    magicalBraces: options.magicalBraces ?? !options.nobrace,
-  })
+export const escape = (pattern: string, options: GlobOptions = {}) => {
+  options = ownOptions(options)
+  return minimatchEscape(
+    pattern,
+    bare({
+      windowsPathsNoEscape: options.windowsPathsNoEscape,
+      allowWindowsEscape: options.allowWindowsEscape,
+      magicalBraces: options.magicalBraces ?? !options.nobrace,
+    }),
+  )
+}
 export type { Form } from 'minimatch'
 export type {
   FSOption,

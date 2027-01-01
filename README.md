@@ -274,7 +274,8 @@ Returns a results array.
 
 All options are stored as properties on the `Glob` object.
 
-- `opts` The options provided to the constructor.
+- `opts` The options provided to the constructor, as an object
+  with no prototype.
 - `patterns` An array of parsed immutable `Pattern` objects.
 
 ## Options
@@ -285,6 +286,10 @@ be provided to the `Glob` constructor.
 
 All options are optional, boolean, and false by default, unless
 otherwise noted.
+
+Options are read from the object, and from a class or prototype
+that the object gets them from. A property of `Object.prototype`
+is never read as an option.
 
 All resolved options are added to the Glob object as properties.
 
