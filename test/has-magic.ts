@@ -49,3 +49,19 @@ test('uses the same comment and negation rules as glob', () => {
     'noext disables the extglob',
   )
 })
+
+test('literal names use the same case rules as the walk', () => {
+  for (const platform of ['darwin', 'win32', 'linux'] as const) {
+    const opts = { platform, nocase: true }
+    const g = new glob.Glob('README.md', opts)
+    const magic = platform === 'linux'
+    assert.equal(g.patterns[0]?.isMatcher(), magic)
+    assert.equal(glob.hasMagic('README.md', opts), magic)
+    assert.equal(glob.hasMagic('README.md', g), magic)
+    assert.equal(
+      glob.hasMagic('README.md', { platform, scurry: g.scurry }),
+      magic,
+    )
+    assert(glob.hasMagic('*.md', opts))
+  }
+})
