@@ -159,7 +159,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   // Ignore#ignoredPath(), with no Path object.
   #ignoreStrings?: Ignore
   // Matches whose children are excluded because includeChildMatches
-  // is false, but that no ignore pattern can name: with
+  // is false, but a pattern cannot exclude every descendant. With
   // windowsPathsNoEscape, a `\` in a pattern is a path separator, so
   // a pattern can not have a literal `\` in a path portion.
   #noChildren?: Set<Path>
@@ -415,6 +415,11 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     }
     // we know we have an ignore if this is false, but TS doesn't
     if (!this.includeChildMatches && this.#ignore?.add) {
+      // With noglobstar, sub/** only matches immediate children.
+      // Track the path too, and still call add() on a supplied ignore.
+      if (this.opts.noglobstar && e.canReaddir()) {
+        ;(this.#noChildren ??= new Set()).add(e)
+      }
       // The path is a literal string, not a pattern.
       const { windowsPathsNoEscape, allowWindowsEscape } = this.opts
       const wpne = !!windowsPathsNoEscape || allowWindowsEscape === false

@@ -20,6 +20,21 @@ test('no include child matches', async () => {
   assert.deepEqual(s, ['a/b/c'])
 })
 
+test('noglobstar still excludes descendants of a match', async () => {
+  const dir = { child: { 'nested.js': '' } }
+  const cwd = testdir({ sub: dir, sibling: dir })
+  const pattern = ['sub', '*/*/*.js']
+  const opts = {
+    cwd,
+    posix: true,
+    noglobstar: true,
+    includeChildMatches: false,
+  }
+  const expect = ['sibling/child/nested.js', 'sub']
+  assert.deepEqual(globSync(pattern, opts).sort(), expect)
+  assert.deepEqual((await glob(pattern, opts)).sort(), expect)
+})
+
 test('matching the cwd does not exclude its siblings', async () => {
   const dir = testdir({
     pkg: { 'file.js': '' },
