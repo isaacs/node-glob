@@ -226,10 +226,12 @@ export class Processor {
     target: Path,
     patterns: Pattern[],
     childrenIgnored?: (p: Path) => boolean,
+    targetBlocked = false,
   ) {
     // `.`, `..` and the empty portion do not name a child
     const isChild = (p: string) => p !== '' && p !== '.' && p !== '..'
-    const blocked = (t: Path) => t !== target && !!childrenIgnored?.(t)
+    const blocked = (t: Path) =>
+      t === target ? targetBlocked : !!childrenIgnored?.(t)
     this.patterns = patterns
     for (let pattern of patterns) {
       let t = target

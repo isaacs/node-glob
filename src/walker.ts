@@ -687,13 +687,18 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
     const processor = this.#processors.pop() as Processor
     const matched = this.#matched.pop()
     const reads = this.#reads.pop()
-    if (this.#childrenIgnored(target)) return true
+    // A target with ignored children can still match itself, and a
+    // `..` can lead out of it, so only its entries are not read.
+    const blocked = this.#childrenIgnored(target)
     if (reads) {
-      this.#read(target, patterns, processor, sync)
+      if (!blocked) this.#read(target, patterns, processor, sync)
       return true
     }
-    processor.processPatterns(target, patterns, p =>
-      this.#childrenIgnored(p),
+    processor.processPatterns(
+      target,
+      patterns,
+      p => this.#childrenIgnored(p),
+      blocked,
     )
     this.#matchAll(processor, sync, matched ? target : undefined)
     const { targets, patterns: subs } = processor.subwalks
