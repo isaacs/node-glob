@@ -464,6 +464,7 @@ export class GlobWalker<O extends GlobWalkerOpts = GlobWalkerOpts> {
   #dot(rel: string): string {
     const { isAbsolute } = this.opts.platform === 'win32' ? win32 : posix
     return this.opts.dotRelative &&
+      rel !== '..' &&
       !rel.startsWith(`..${this.#sep}`) &&
       !isAbsolute(rel)
       ? `.${this.#sep}`
