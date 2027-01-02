@@ -136,3 +136,19 @@ describe('does not add ./ to an absolute path', () => {
     }
   })
 })
+
+describe('does not prefix the parent directory itself with ./', () => {
+  const cwd = resolve(__dirname, 'fixtures/a/b')
+  for (const mark of marks) {
+    const opts = { cwd, dotRelative: true, mark }
+    const expect = [mark ? `..${sep}` : '..']
+    for (const pattern of ['..', '../']) {
+      test(`sync ${pattern}, mark=${mark}`, () => {
+        assert.deepEqual(globSync(pattern, opts), expect)
+      })
+      test(`async ${pattern}, mark=${mark}`, async () => {
+        assert.deepEqual(await new Glob(pattern, opts).walk(), expect)
+      })
+    }
+  }
+})
